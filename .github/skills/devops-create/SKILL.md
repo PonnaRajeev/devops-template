@@ -1,111 +1,86 @@
 ---
 name: devops-create
-description: Discover a target repository and create only its Harness and platform infrastructure, delivery pipelines, security controls, and operations assets. Use when asked to bootstrap or update Harness and platform engineering for a repository.
-argument-hint: <repository-path>
+description: Discover a target repository, synthesize its Architecture Digital Twin as the source of truth, and generate the complete architecture-driven DevOps framework.
+argument-hint: <target-repo-path>
 user-invocable: true
 disable-model-invocation: true
 ---
 
-# Create Harness and Platform Assets
+# Skill: /devops-create
 
-Create only Harness and platform-delivery assets for the target repository path supplied with `/devops-create`.
-
-Do not create application code, application frameworks, product feature agents, API implementations, database applications, frontend or backend code, or application-level test suites. If the target repository contains application code, inventory it only to derive delivery inputs.
+## Overview
+`/devops-create` analyzes a target repository, constructs an immutable **Architecture Digital Twin** as the definitive source of truth, and synthesizes an enterprise-grade, architecture-driven DevOps engineering framework.
 
 ## Input
-
-Treat the text after `/devops-create` as the target repository path. Accept an absolute Windows path, an absolute POSIX path, or a path relative to the current workspace.
-
-Examples:
-
+Supply the target repository path after the slash command:
 ```text
-/devops-create C:\Work\my-service
+/devops-create C:\path\to\target-repo
 /devops-create ../my-service
 /devops-create /workspace/my-service
 ```
+Accepts an absolute Windows path, absolute POSIX path, or relative workspace path. If no path is supplied, prompts the user to provide the target directory.
 
-If no path is supplied, ask for it. Never assume that the current repository is the target when a path was requested.
+## Execution Workflow
 
-## Workflow
+### 1. Discovery & Documentation
+Deeply inspect the entire repository and document:
+- **Applications**: Language, runtime, package manifests, build scripts.
+- **Services**: Server entry points, background workers, microservices.
+- **APIs**: REST, GraphQL, gRPC endpoints, route handlers, controllers.
+- **Infrastructure**: Containers, VMs, Terraform, Bicep, Pulumi, CloudFormation.
+- **Cloud Resources**: AWS, Azure, GCP, OCI, on-premises resources.
+- **Kubernetes Resources**: Deployments, Services, Ingresses, ConfigMaps, Secrets, ServiceAccounts, PDBs, HPAs.
+- **CI/CD Pipelines**: GitHub Actions, Harness CD, GitLab CI, Azure Pipelines, Jenkins.
+- **Security Controls**: Non-root containers, capability dropping, secret quarantine, SAST/DAST, policy-as-code (OPA/Rego).
+- **Observability Components**: Health probes, metrics, structured logging, tracing.
+- **Network Topology**: Ingress rules, service VIPs, container ports, egress boundaries.
+- **Dependencies**: Direct runtime and development packages.
+- **Integrations**: Databases, caches, message brokers, external SaaS APIs.
+- **Deployment Flows**: Multi-stage promotion (Dev -> Staging -> Prod), rolling updates, automated rollback.
 
-1. Resolve and validate the target path. Confirm it is a Git repository or a directory containing source code. Do not scan outside it.
-2. Read its existing Copilot instructions, `AGENTS.md`, README, and platform-specific documentation before editing.
-3. Inventory only platform-delivery evidence: container and build artifacts, IaC, Kubernetes manifests, Helm charts, Harness configuration, CI/CD workflows, deployment files, cloud configuration, identities, networking, secret references, registries, observability, and environment definitions.
-4. Record confirmed platform facts: artifact format, infrastructure target, cloud provider, Kubernetes or VM platform, registries, environments, deployment model, Harness account/project/org context, connectors, delegates, service dependencies, identity/RBAC, rollback model, and observability.
-5. Separate repository facts from assumptions. Never invent Harness identifiers, providers, runtimes, services, networks, or credentials.
-6. Create only relevant platform assets. Suggested structure; include only directories supported by evidence:
+### 2. Architecture Digital Twin Synthesis
+Construct the formal Architecture Digital Twin under `.github/context/`:
+- `digital-twin.md` (Master Source of Truth)
+- `system-architecture.md`
+- `infrastructure-topology.md`
+- `runtime-architecture.md`
+- `deployment-architecture.md`
+- `security-architecture.md`
+- `data-flows.md`
+- `network-flows.md`
+- `service-dependencies.md`
+- `platform-architecture.md`
 
-   ```text
-   .ai/context/
-     repository-context.md
-     knowledge-graph.md
-   .ai/standards/
-     harness-standards.md
-     platform-security-standards.md
-     infrastructure-standards.md
-     deployment-standards.md
-     observability-standards.md
-   .ai/runbooks/
-   .ai/knowledge-base/
-   .ai/index.md
-   .github/copilot-instructions.md
-   .github/instructions/
-     harness.instructions.md
-     platform.instructions.md
-     deployment.instructions.md
-     infrastructure.instructions.md
-     iac.instructions.md
-     security.instructions.md
-     observability.instructions.md
-   .github/agents/
-     harness-platform-agent.md
-     devops-agent.md
-     security-engineer-agent.md
-     sre-agent.md
-   .github/skills/
-     <relevant-platform-skill>/SKILL.md
-   harness/
-     pipelines/
-     services/
-     environments/
-     infrastructure/
-     templates/
-     connectors/
-     delegates/
-     policies/
-     rbac/
-   README.md
-   ```
+### 3. Framework Generation
+Generate all required directories and assets under `.github/`:
+1. `.github/context/`: The 10 digital twin context files.
+2. `.github/agents/`: Specialized agent personas (`devops-architect`, `platform-engineer`, `devsecops-engineer`, `sre-observability-engineer`, `release-orchestrator`).
+3. `.github/skills/`: Slash-command skills (`plan`, `tasks`, `implement`, `review`, `devops-create`).
+4. `.github/instructions/`: Scoped instructions for architecture, infrastructure, platform, runtime, deployment, security, observability, network, workflow orchestration, and digital twin fidelity.
+5. `.github/prompts/`: Reusable prompt templates for `/plan`, `/tasks`, `/implement`, `/review`, and `/devops-create`.
+6. `.github/commands/`: Formal command specifications for `/plan`, `/tasks`, `/implement`, `/review`, and `/devops-create`.
+7. `.github/workflows/`: GitHub Actions workflows enforcing workflow orchestration and architecture validation.
+8. `.github/diagrams/`: Mermaid visual diagrams for system architecture, deployment topology, network topology, data flows, service dependencies, and workflow orchestration.
+9. `.github/plans/`: Baseline implementation and deployment strategy.
+10. `.github/tasks/`: Executable task backlog with owners, dependencies, and definitions of done.
+11. `.github/reviews/`: 8-dimensional operational readiness and architecture review.
+12. `.github/validation/`: Validation report verifying all 7 coverage dimensions.
 
-7. Generate or update repository-specific Harness/platform resources:
-   - Harness pipelines, services, environments, infrastructure definitions, templates, connectors, delegates, policies, and RBAC, only where supported by evidence;
-   - validation, artifact publication, security scans, promotion, approval, deployment, health verification, rollback, and audit stages;
-   - IaC only for the identified infrastructure platform;
-   - Kubernetes or Helm configuration only when Kubernetes is identified;
-   - observability, secrets references, identity, network, and rollback configuration where evidence supports them;
-   - platform runbooks and knowledge-base records for discovered operations.
-8. Apply security controls:
-   - least-privilege identities, connectors, delegates, cloud roles, RBAC, and network access;
-   - short-lived credentials and approved secret-manager references;
-   - no credentials, delegate tokens, private keys, `.env`, or resolved secret values in source;
-   - isolate untrusted pull requests from deployment credentials;
-   - use immutable artifacts, approvals, audit trails, and pinned dependencies or plugins where supported.
-9. Validate using existing repository tools:
-   - run relevant format, YAML/Harness, IaC, policy, container, and pipeline validation;
-   - use plans, previews, renders, or local tests;
-   - never run a production apply or deployment;
-   - verify references, indexes, secret-safe configuration, and repository-relative Markdown links;
-   - report commands, results, unknowns, and unsupported checks.
-10. Update `.ai/index.md`, `.ai/context/knowledge-graph.md`, and README platform guidance. Preserve unrelated files and existing conventions.
+### 4. Workflow Orchestration Enforcement
+Enforce the mandatory change lifecycle:
+```text
+  /plan  ──▶  /tasks  ──▶  /implement  ──▶  /review
+```
 
-## Do Not
+### 5. Automated Execution
+To execute the automated discovery and generation engine via CLI:
+```bash
+node scripts/devops-create.mjs <target-repo-path>
+```
 
-- Create or change application source, API, database, frontend, or backend implementation.
-- Create application-level test suites or general software development prompts.
-- Select Harness SaaS versus Self-Managed, cloud, Kubernetes, Terraform, or a delegate model without repository evidence or explicit direction.
-- Invent account IDs, org/project IDs, connector names, cluster names, or environment identifiers.
-- Apply infrastructure or deploy to any environment.
+## Non-Negotiable Constraints
+- **Zero Placeholders**: No `TODO`, `FIXME`, `<REPLACE_ME>`, or generic filler content.
+- **Evidence-Based**: All generated facts must be derived from actual repository files.
+- **Source of Truth Reference**: Every generated artifact must reference `.github/context/digital-twin.md`.
+- **Zero Plaintext Secrets**: No credentials, tokens, or private keys committed.
 
-## Completion Report
-
-Report the target path, Harness/platform files created or updated, verified facts and assumptions, validation commands and outcomes, and any access or design decisions still required.

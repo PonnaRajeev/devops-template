@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    actor Client as User / Client
+    participant Ingress as Ingress Controller
+    participant Service as ClusterIP Service
+    participant App as Application Pod
+    participant Health as Health Monitor
+
+    Client->>Ingress: HTTPS GET / (Request)
+    Ingress->>Service: Forward request (Internal VIP)
+    Service->>App: Route to healthy pod instance
+    App-->>Client: Return HTML / JS / JSON response
+
+    loop Every 10s Health Probe
+        Health->>App: GET /api/health
+        App-->>Health: 200 OK { status: "ok" }
+    end

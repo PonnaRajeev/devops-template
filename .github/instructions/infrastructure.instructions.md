@@ -1,21 +1,15 @@
 ---
-applyTo: "**/{infra,infrastructure,platform,terraform,modules,kubernetes,helm,charts,cloud}/**"
+instruction: Infrastructure & Kubernetes Standards
+source-of-truth: .github/context/infrastructure-topology.md
 ---
-# Infrastructure Instruction
 
-## Repository-specific guidance
-- No infrastructure platform or IaC tool is present. Do not assume AWS, Azure, GCP, Kubernetes, or Terraform.
-- Use the existing platform's conventions when evidence is added.
+# Infrastructure Instructions
 
-## Accepted patterns
-- Repeatable infrastructure, immutable configuration, environment separation, least privilege, explicit state boundaries, and drift detection.
-- Resource names and tags that support ownership and cost attribution.
-
-## Prohibited patterns
-- Manual-only production changes.
-- Public exposure or broad network/IAM policies without a documented requirement.
-- Hard-coded account, subscription, region, endpoint, or secret values.
-
-## Quality gates
-- Format, validation, lint, security scan, and preview complete.
-- State access, rollback, and ownership are documented.
+1. **Kubernetes Standards**:
+   - All deployments must define explicit `resources.limits` and `resources.requests`.
+   - Workloads must configure both `livenessProbe` and `readinessProbe`.
+   - Include `PodDisruptionBudget` for multi-replica services.
+2. **Container Standards**:
+   - Multi-stage builds targeting minimal base images (e.g. Alpine, distroless).
+   - Mandatory non-root user execution (`USER node` or non-root UID).
+   - Never commit secrets, credentials, or `.env` files to image layers.

@@ -1,0 +1,37 @@
+name: DevOps Workflow Orchestration Enforcer
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  validate-orchestration:
+    name: Verify Plan, Tasks, Implement, Review Lifecycle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Verify Architecture Digital Twin Integrity
+        run: |
+          echo "Verifying Architecture Digital Twin..."
+          test -f .github/context/digital-twin.md || (echo "Missing digital-twin.md" && exit 1)
+          test -f .github/context/system-architecture.md || (echo "Missing system-architecture.md" && exit 1)
+          test -f .github/context/deployment-architecture.md || (echo "Missing deployment-architecture.md" && exit 1)
+          test -f .github/context/security-architecture.md || (echo "Missing security-architecture.md" && exit 1)
+          echo "Digital Twin verification passed."
+
+      - name: Verify Workflow Lifecycle Files
+        run: |
+          echo "Verifying workflow orchestration commands..."
+          test -f .github/commands/plan.md || exit 1
+          test -f .github/commands/tasks.md || exit 1
+          test -f .github/commands/implement.md || exit 1
+          test -f .github/commands/review.md || exit 1
+          echo "Orchestration commands verified."

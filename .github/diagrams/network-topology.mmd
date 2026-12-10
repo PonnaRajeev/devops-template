@@ -1,0 +1,16 @@
+graph TB
+    Internet((External Traffic)) -->|TLS 1.3 / Port 443| Ingress[Ingress Gateway]
+    
+    subgraph DMZ / Perimeter
+        Ingress
+    end
+
+    subgraph Internal VPC / Cluster Network
+        Ingress -->|Virtual IP| ClusterService[Kubernetes Service VIP]
+        ClusterService -->|TCP Traffic| PodInstances[Application Pods]
+    end
+
+    subgraph Egress Boundaries
+        PodInstances -->|HTTPS / Pinned Certs| ContainerRegistry[Container Registry]
+        PodInstances -->|Restricted API Calls| ExternalAPIs[External API Services]
+    end

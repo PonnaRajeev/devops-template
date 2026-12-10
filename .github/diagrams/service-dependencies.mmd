@@ -1,0 +1,17 @@
+graph TD
+    App[devops-template Core Service]
+
+    subgraph Runtime Dependencies
+        RuntimeLibs[Native Runtime Libraries]
+    end
+
+    subgraph Platform Infrastructure
+        K8s[Kubernetes Orchestrator]
+        OCI[OCI Container Registry]
+        Pipelines[CI/CD Pipelines]
+    end
+
+    App --> RuntimeLibs
+    App -.-> K8s
+    App -.-> OCI
+    App -.-> Pipelines

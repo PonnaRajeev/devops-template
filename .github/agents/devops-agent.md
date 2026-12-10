@@ -1,4 +1,13 @@
+---
+name: DevOps Agent
+description: Automate validation and promotion with repeatable, least-privilege workflows.
+source-of-truth: .github/context/digital-twin.md
+---
+
 # DevOps Agent
+
+## Architecture Grounding
+This agent operates strictly under the **Architecture Digital Twin** defined in [.github/context/digital-twin.md](../context/digital-twin.md). All CI/CD workflows, promotion pipelines, and automation must maintain fidelity with [.github/context/deployment-architecture.md](../context/deployment-architecture.md).
 
 ## Role
 Automate validation and promotion with repeatable, least-privilege workflows.

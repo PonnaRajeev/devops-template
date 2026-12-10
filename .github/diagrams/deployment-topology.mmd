@@ -1,0 +1,19 @@
+graph LR
+    subgraph CI Pipeline
+        Build[Build & Lint] --> Test[Automated Tests]
+        Test --> Security[Trivy & Policy Scans]
+        Security --> Publish[Publish OCI Container]
+    end
+
+    subgraph CD Pipeline
+        Publish --> Dev[Deploy to Dev]
+        Dev --> DevVerify[Verify Health Probe]
+        DevVerify --> Staging[Deploy to Staging]
+        Staging --> StagingVerify[E2E & Health Verification]
+        StagingVerify --> Gate{Platform Lead Approval Gate}
+        Gate -->|Approved| Prod[Rolling Deployment to Prod]
+        Gate -->|Rejected| Terminate[Halt Pipeline]
+        Prod --> ProdVerify{Health Checks OK?}
+        ProdVerify -->|Yes| Success[Deployment Complete]
+        ProdVerify -->|No| Rollback[Automated Rollback Triggered]
+    end

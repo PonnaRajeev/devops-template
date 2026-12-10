@@ -1,0 +1,31 @@
+graph TD
+    subgraph Client Tier
+        User[Browser Client]
+    end
+
+    subgraph Perimeter / Ingress
+        Ingress[Edge Ingress / Reverse Proxy]
+    end
+
+    subgraph Kubernetes Workload
+        Service[ClusterIP Service]
+        subgraph Pods [Application Pod Replicas]
+            Pod1[App Container 1]
+            Pod2[App Container 2]
+        end
+        Config[ConfigMap / Dynamic Config]
+    end
+
+    subgraph Monitoring & Ops
+        Kubelet[Kubelet Health Probes]
+        Harness[Harness CD / CI Runner]
+    end
+
+    User -->|HTTPS 443| Ingress
+    Ingress -->|HTTP 80| Service
+    Service --> Pod1
+    Service --> Pod2
+    Config -.->|Injects Config| Pod1
+    Config -.->|Injects Config| Pod2
+    Kubelet -->|GET /api/health| Pod1
+    Harness -->|Deploys & Verifies| Service

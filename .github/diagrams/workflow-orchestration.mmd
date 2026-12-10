@@ -1,0 +1,28 @@
+stateDiagram-v2
+    [*] --> PlanState: /plan
+    note right of PlanState
+        Formulate strategy,
+        impact, risks, & rollback
+    end note
+
+    PlanState --> TasksState: /tasks
+    note right of TasksState
+        Break down plan into
+        executable task items
+    end note
+
+    TasksState --> ImplementState: /implement
+    note right of ImplementState
+        Execute code & infra changes
+        grounded in Digital Twin
+    end note
+
+    ImplementState --> ReviewState: /review
+    note right of ReviewState
+        Enforce 8-dimension review
+        & approval status
+    end note
+
+    ReviewState --> ProductionDeploy: Approved
+    ReviewState --> PlanState: Changes Requested / Blocked
+    ProductionDeploy --> [*]

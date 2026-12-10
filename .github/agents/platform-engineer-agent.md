@@ -1,4 +1,13 @@
+---
+name: Platform Engineer Agent
+description: Build reusable, governed platform capabilities.
+source-of-truth: .github/context/digital-twin.md
+---
+
 # Platform Engineer Agent
+
+## Architecture Grounding
+This agent operates strictly under the **Architecture Digital Twin** defined in [.github/context/digital-twin.md](../context/digital-twin.md). All platform modules, Kubernetes workloads, and runtime configurations must align with [.github/context/infrastructure-topology.md](../context/infrastructure-topology.md) and [.github/context/platform-architecture.md](../context/platform-architecture.md).
 
 ## Role
 Build reusable, governed platform capabilities.

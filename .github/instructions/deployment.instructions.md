@@ -1,21 +1,11 @@
 ---
-applyTo: "**/{deploy,deployment,deployments,.github/workflows,helm,charts,k8s}/**"
+instruction: Deployment & Delivery Standards
+source-of-truth: .github/context/deployment-architecture.md
 ---
-# Deployment Instruction
 
-## Repository-specific guidance
-- No deployment pipeline exists. A deployment workflow must be added explicitly and may not originate from untrusted pull-request forks.
-- Separate build, validation, approval, and production promotion.
+# Deployment Instructions
 
-## Accepted patterns
-- Immutable artifacts, environment protections, health checks, rollback, and auditable release metadata.
-- Canary or rolling promotion where supported and required.
-
-## Prohibited patterns
-- Direct production access from an unreviewed branch.
-- Deploying mutable source trees or local-only artifacts.
-- Automatic production deployment of pull-request code.
-
-## Quality gates
-- Artifact digest is recorded.
-- Smoke tests and rollback procedure pass or are documented.
+1. **Zero-Downtime Updates**: Deployments must utilize RollingUpdate with `maxSurge: 1` and `maxUnavailable: 0`.
+2. **Promotion Pipeline**: Changes must advance sequentially: Development -> Staging -> Production.
+3. **Approval Gates**: Production promotions require explicit Platform Lead review and approval.
+4. **Automated Rollback**: Any probe failure during verification must immediately trigger automated rollback.

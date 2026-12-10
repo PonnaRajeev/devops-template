@@ -1,11 +1,32 @@
-# Harness and Platform Copilot Instructions
+# Architecture-Driven DevOps Engineering Instructions
 
 ## Source of Truth
 
-1. Repository evidence always wins over generic guidance.
-2. Read [repository context](../../.ai/context/repository-context.md), [knowledge graph](../../.ai/context/knowledge-graph.md), and relevant [standards](../../.ai/standards/) before implementation.
-3. This repository has no application or infrastructure baseline. Do not claim a technology, Harness model, cloud provider, runtime, or infrastructure platform without evidence.
-4. Do not create or modify application code. Work is limited to Harness pipelines and platform-delivery assets.
+1. The **Architecture Digital Twin** at [.github/context/digital-twin.md](../context/digital-twin.md) is the authoritative single source of truth for all decisions and generated artifacts.
+2. Repository evidence always wins over generic guidance. All architecture, infrastructure, runtime, deployment, security, data flow, network, and dependency context must be grounded in verified repository artifacts.
+3. Every engineering change must follow the strict 4-phase DevOps lifecycle:
+   `/plan` → `/tasks` → `/implement` → `/review`
+4. Never generate or permit placeholders (`TODO`, `FIXME`, `<REPLACE_ME>`, etc.). All outputs must be concrete and production-ready.
+5. Zero Secrets: Never commit passwords, API tokens, private keys, or environment files. All credentials must be externalized.
+
+## Context Hierarchy
+- [Master Digital Twin](../context/digital-twin.md)
+- [System Architecture](../context/system-architecture.md)
+- [Infrastructure Topology](../context/infrastructure-topology.md)
+- [Runtime Architecture](../context/runtime-architecture.md)
+- [Deployment Architecture](../context/deployment-architecture.md)
+- [Security Architecture](../context/security-architecture.md)
+- [Data Flows](../context/data-flows.md)
+- [Network Flows](../context/network-flows.md)
+- [Service Dependencies](../context/service-dependencies.md)
+- [Platform Architecture](../context/platform-architecture.md)
+
+## Core Workflow Commands
+- **/plan**: [Command](../commands/plan.md) | [Skill](../skills/plan/SKILL.md)
+- **/tasks**: [Command](../commands/tasks.md) | [Skill](../skills/tasks/SKILL.md)
+- **/implement**: [Command](../commands/implement.md) | [Skill](../skills/implement/SKILL.md)
+- **/review**: [Command](../commands/review.md) | [Skill](../skills/review/SKILL.md)
+- **/devops-create**: [Command](../commands/devops-create.md) | [Skill](../skills/devops-create/SKILL.md)
 
 ## Platform Coding Standards
 

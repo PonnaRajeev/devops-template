@@ -1,26 +1,10 @@
 ---
-applyTo: "**/*"
+instruction: System Architecture Standards
+source-of-truth: .github/context/digital-twin.md
 ---
-# Architecture Instruction
 
-## Repository-specific guidance
-- Start from [repository context](../../.ai/context/repository-context.md). The repository has no application or infrastructure baseline.
-- Do not invent service boundaries or platform components. Document discovered components and mark unknown areas explicitly.
-- Keep [knowledge graph](../../.ai/context/knowledge-graph.md) synchronized with real systems and dependencies.
+# Architecture Instructions
 
-## Accepted patterns
-- Explicit interfaces and typed contracts.
-- Small, composable modules rather than monolith infrastructure wrappers.
-- Immutable artifacts and environment promotion.
-- Least privilege and failure containment.
-
-## Prohibited patterns
-- Architecture diagrams that imply unimplemented systems.
-- Shared mutable infrastructure as a hidden dependency.
-- Cloud/vendor abstractions without an identified requirement.
-- Circular service dependencies or privileged components without threat analysis.
-
-## Quality gates
-- Components, owners, interfaces, dependencies, and failure modes are documented.
-- Reversibility and migration impact are stated.
-- Security and operational impacts are reviewed.
+1. **Digital Twin Grounding**: Every code or configuration change must align with `.github/context/system-architecture.md`.
+2. **Modularity & Decoupling**: Keep application layers, delivery manifests, and platform automation strictly decoupled.
+3. **No Undocumented Components**: Any new service, endpoint, or workload must be registered in `.github/context/digital-twin.md`.

@@ -1,21 +1,9 @@
 ---
-applyTo: "**/{observability,monitoring,dashboards,alerts,logging,telemetry}/**"
+instruction: Observability & Telemetry Standards
+source-of-truth: .github/context/runtime-architecture.md
 ---
-# Observability Instruction
 
-## Repository-specific guidance
-- No runtime or telemetry implementation exists. Do not claim SLOs or alert coverage.
-- Introduce service-level indicators only after a workload and user journey are known.
+# Observability Instructions
 
-## Accepted patterns
-- Structured logs, trace and request correlation, service metrics, useful dashboards, actionable alerts, and documented ownership.
-- PII minimization and retention controls.
-
-## Prohibited patterns
-- Logging secrets or full sensitive payloads.
-- Alerts without owners or runbook links.
-- Dashboard-only monitoring with no service-level objective or user impact.
-
-## Quality gates
-- Critical failures are detectable and actionable.
-- Tests include telemetry assertions for representative flows.
+1. **Health Endpoints**: Applications must expose `GET /api/health` returning HTTP 200 with JSON payload containing status and version.
+2. **Structured Logging**: Emit all logs in JSON format with timestamp, severity level, and correlation ID.
