@@ -13,13 +13,13 @@ The repository includes Copilot instructions, Harness/platform instructions, pro
 
 ## Usage
 
-For an existing or new repository, use the single Copilot slash command:
+For an existing or new repository, use the single Copilot slash command (the workspace must be open in VS Code):
 
 ```text
 /devops-create C:\path\to\repository
 ```
 
-The command discovers the target repository and creates only Harness and platform assets: pipeline and service definitions, environments, infrastructure definitions, IaC, delegates and connectors, RBAC, policies, CI/CD promotion, security, observability, documentation, and runbooks. It must not create application code or deploy infrastructure; validation uses local checks and previews.
+The `/devops-create` Agent Skill discovers the target repository and creates only Harness and platform assets: pipeline and service definitions, environments, infrastructure definitions, IaC, delegates and connectors, RBAC, policies, CI/CD promotion, security, observability, documentation, and runbooks. It must not create application code or deploy infrastructure; validation uses local checks and previews. It is installed at `.github/skills/devops-create/SKILL.md`; select the **Copilot** harness (not **Local**) in Chat for it to appear as a slash command.
 
 1. Add or import the application and infrastructure source.
 2. Replace assumptions in repository context with verified evidence.

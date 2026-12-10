@@ -42,9 +42,9 @@ The framework creates only platform, infrastructure, Harness, security, and reli
 | [Platform Engineer](../.github/agents/platform-engineer-agent.md) | Terraform, Kubernetes |
 | [SRE](../.github/agents/sre-agent.md) | Troubleshooting, Incident Response |
 
-## Prompts
+## Slash Commands
 
-- [DevOps Create](../.github/prompts/devops-create.prompt.md) - `/devops-create <repository-path>`
+- [DevOps Create Skill](../.github/skills/devops-create/SKILL.md) - `/devops-create <repository-path>` (Copilot harness)
 
 ## Tool Mapping
 
