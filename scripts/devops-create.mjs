@@ -22,17 +22,74 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // CLI entry point
 const args = process.argv.slice(2);
 const envFlagArg = args.find(a => a.startsWith('--environment=') || a.startsWith('--target-env='));
 const envOverride = envFlagArg ? envFlagArg.split('=').slice(1).join('=').trim() : null;
+const phaseFlagArg = args.find(a => a.startsWith('--phase='));
+const phaseArg = phaseFlagArg ? phaseFlagArg.split('=').slice(1).join('=').trim().toLowerCase() : null;
+const targetFlagArg = args.find(a => a.startsWith('--target='));
+const targetFlagValue = targetFlagArg ? targetFlagArg.split('=').slice(1).join('=').trim() : null;
 const positionalArgs = args.filter(a => !a.startsWith('--'));
-const rawTarget = positionalArgs[0];
-const targetRepo = rawTarget ? path.resolve(rawTarget) : process.cwd();
+const positionalTarget = targetFlagValue || positionalArgs[0] || null;
+
+const THIS_REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HANDOFF_PATH = path.join(THIS_REPO, '.github', 'context', 'target-repository.md');
+
+function readHandoff() {
+  const content = readFileSafe(HANDOFF_PATH);
+  if (!content) return { target: null, environment: null, selected: null, status: 'PENDING_CONFIRMATION' };
+  const targetMatch = content.match(/^target_repository_path:\s*"?(.+?)"?\s*$/mi);
+  const envMatch = content.match(/^suggested_environment:\s*"?([A-Za-z0-9-]+)"?\s*$/mi);
+  const selectedMatch = content.match(/^selected_environment:\s*"?([A-Za-z0-9-]+)"?\s*$/mi);
+  const statusMatch = content.match(/^decision_status:\s*"?([A-Z_]+)"?\s*$/mi);
+  const rawTarget = targetMatch ? targetMatch[1].trim() : null;
+  const target = rawTarget && rawTarget !== 'NOT_CONFIGURED' ? rawTarget : null;
+  return {
+    target,
+    environment: envMatch ? envMatch[1].trim() : null,
+    selected: selectedMatch ? selectedMatch[1].trim() : null,
+    status: statusMatch ? statusMatch[1].trim().toUpperCase() : 'PENDING_CONFIRMATION'
+  };
+}
+
+// Resolve phase + target
+let phase = phaseArg;
+if (!phase) {
+  if (positionalTarget) phase = '2';       // positional path -> treat as target repo
+  else phase = '1';                         // no path -> operate on this tool repo
+}
+if (!['1', '2', 'all'].includes(phase)) {
+  console.error(`Error: Unknown --phase '${phase}'. Use --phase=1 or --phase=2.`);
+  process.exit(1);
+}
+
+let targetRepo;
+if (phase === '1') {
+  targetRepo = THIS_REPO;
+} else if (phase === '2') {
+  const handoff = readHandoff();
+  const resolved = positionalTarget || handoff.target;
+  if (!resolved) {
+    console.error(`Error: Phase 2 requires a target repository path (positional or --target=), or a prior Phase 1 handoff at .github/context/target-repository.md.`);
+    process.exit(1);
+  }
+  targetRepo = path.resolve(resolved);
+} else {
+  targetRepo = positionalTarget ? path.resolve(positionalTarget) : THIS_REPO;
+}
+
+const PHASE_LABEL = phase === '1'
+  ? 'PHASE 1 - Generate framework in devops-template (tool repo)'
+  : phase === '2'
+    ? 'PHASE 2 - Generate framework in target repository'
+    : 'PHASE ALL - single-repository generation';
 
 console.log(`\n=================================================================`);
 console.log(`  ARCHITECTURE-DRIVEN DEVOPS FRAMEWORK GENERATOR`);
+console.log(`  ${PHASE_LABEL}`);
 console.log(`  Target Repository: ${targetRepo}`);
 console.log(`=================================================================\n`);
 
@@ -759,11 +816,11 @@ If you wish to change your target deployment environment, update the frontmatter
    \`\`\`
 3. **Regenerate** the environment-specific artifacts for your choice:
    \`\`\`bash
-   # Re-run and let it read the confirmed selection:
-   node scripts/devops-create.mjs <target-repo>
+   # Phase 2 re-run: reads the confirmed selection and applies environment-aware regeneration:
+   node scripts/devops-create.mjs --phase=2 --target="<absolute-path-to-target-repo>"
 
    # Or force a specific environment without editing this file:
-   node scripts/devops-create.mjs <target-repo> --environment=<chosen-key>
+   node scripts/devops-create.mjs --phase=2 --target="<absolute-path-to-target-repo>" --environment=<chosen-key>
    \`\`\`
 4. **Then** execute the architecture-driven lifecycle:
    \`\`\`bash
@@ -1406,10 +1463,10 @@ Before executing \`/plan\`, inspect the deployment feasibility options in:
 - [Deployment Options Matrix](../deployment-options/deployment-options-matrix.md)
 - [Target Environment Selection](../deployment-options/target-environment-selection.md)
 
-The user confirms the target environment in \`.github/deployment-options/target-environment-selection.md\`. Once confirmed, re-run \`/devops-create\` (or pass \`--environment=<key>\`) so the environment-specific skills, agents, instructions, and \`.github/context/environment-profile.md\` are generated before planning:
+The user confirms the target environment in \`.github/deployment-options/target-environment-selection.md\`. Once confirmed, re-run Phase 2 of \`/devops-create\` (or pass \`--environment=<key>\`) so the environment-specific skills, agents, instructions, and \`.github/context/environment-profile.md\` are generated before planning:
 \`\`\`bash
-node scripts/devops-create.mjs <target-repo> --environment=azure-static-web-apps
-# keys: azure-static-web-apps | azure-container-apps | kubernetes-aks | aws-cloudfront-s3
+node scripts/devops-create.mjs --phase=2 --target="<absolute-path-to-target-repo>" --environment=azure-static-web-apps
+# keys: azure-static-web-apps | azure-container-apps | kubernetes-aks | kubernetes-eks | kubernetes-gke | aws-cloudfront-s3 | aws-ecs-fargate | gcp-cloud-run | azure-app-service
 \`\`\`
 
 ## Mandatory Inputs & Context Grounding
@@ -1552,9 +1609,26 @@ Generates the complete Architecture Digital Twin and initializes:
 - \`.github/validation/\`
 - \`.github/deployment-options/\` (Deployment options matrix, security/scalability/cost analysis, and target selection gate)
 
-## Two-Phase Generation
+## Two-Stage Execution (Tool Repo vs Target Repo)
+The framework is generated in two explicit, sequential execution phases:
+
+**Phase 1 — run inside the \`devops-template\` tool repository:**
+\`\`\`bash
+node scripts/devops-create.mjs --phase=1
+node scripts/devops-create.mjs --phase=1 --target="<absolute-path-to-target-repo>"
+\`\`\`
+Generates/refreshes the reusable framework in \`devops-template\` (context, agents, skills, instructions, prompts, commands, workflows, diagrams, plans, tasks, reviews, validation, deployment-options) and writes the target registration handoff to \`.github/context/target-repository.md\`.
+
+**Phase 2 — run against the target repository:**
+\`\`\`bash
+node scripts/devops-create.mjs --phase=2 --target="<absolute-path-to-target-repo>" --environment=<key>
+node scripts/devops-create.mjs --phase=2   # uses the Phase 1 handoff target + confirmed selection
+\`\`\`
+Generates the full framework inside the target repository and, once the environment is confirmed, the environment-specific artifacts.
+
+## Generation Layers
 1. **Base Generation**: emits the Architecture Digital Twin, base skills/agents/instructions/prompts, the deployment-options matrix, and the target-environment selection gate (\`PENDING_CONFIRMATION\`).
-2. **Environment-Aware Regeneration**: once the target environment is confirmed (in \`target-environment-selection.md\` or via \`--environment=<key>\`), regenerates:
+2. **Environment-Aware Regeneration**: once the target environment is confirmed (in \`target-environment-selection.md\` or the Phase 1 handoff, or via \`--environment=<key>\`), regenerates:
    - \`.github/skills/deploy-<env>/SKILL.md\`
    - \`.github/prompts/deploy-<env>.prompt.md\`
    - \`.github/instructions/platform.instructions.md\`
@@ -1568,10 +1642,12 @@ Generates the complete Architecture Digital Twin and initializes:
 
 ## Usage
 \`\`\`bash
-node scripts/devops-create.mjs <target-repo-path>                     # base + read confirmed selection
-node scripts/devops-create.mjs <target-repo-path> --environment=<key> # force target environment
+node scripts/devops-create.mjs --phase=1 [--target=<path>]                  # tool repo base framework
+node scripts/devops-create.mjs --phase=2 --target=<path> --environment=<key> # target repo generation
+node scripts/devops-create.mjs <target-repo-path>                            # legacy: single-repository generation
+node scripts/devops-create.mjs <target-repo-path> --environment=<key>        # legacy: force environment
 \`\`\`
-Supported keys: \`azure-static-web-apps\`, \`azure-container-apps\`, \`kubernetes-aks\`, \`aws-cloudfront-s3\`.
+Supported keys: \`azure-static-web-apps\`, \`azure-container-apps\`, \`kubernetes-aks\`, \`kubernetes-eks\`, \`kubernetes-gke\`, \`aws-cloudfront-s3\`, \`aws-ecs-fargate\`, \`gcp-cloud-run\`, \`azure-app-service\`.
 `);
 
   // ==========================================
@@ -1676,9 +1752,17 @@ argument-hint: [target-repo-path]
 ---
 
 # Execution Instructions
-1. Run discovery across target repository.
-2. Construct Architecture Digital Twin.
+This framework generates in two explicit phases:
+
+**Phase 1 (in the \`devops-template\` tool repo)** — \`node scripts/devops-create.mjs --phase=1 [--target=<path>]\`
+1. Refresh the reusable framework in the tool repository.
+2. Register the target repository in \`.github/context/target-repository.md\`.
+
+**Phase 2 (against the target repo)** — \`node scripts/devops-create.mjs --phase=2 --target=<path> --environment=<key>\`
+1. Run discovery across the target repository.
+2. Construct the Architecture Digital Twin.
 3. Emit all required context, diagrams, commands, prompts, skills, agents, instructions, workflows, and validation reports.
+4. Regenerate environment-specific artifacts for the confirmed environment key.
 `);
 
   // ==========================================
@@ -1707,21 +1791,24 @@ Discovers and documents:
 Builds the complete **Architecture Digital Twin** as the single source of truth and generates all directories under \`.github/\`:
 \`context/\`, \`agents/\`, \`skills/\`, \`instructions/\`, \`prompts/\`, \`commands/\`, \`workflows/\`, \`diagrams/\`, \`plans/\`, \`tasks/\`, \`reviews/\`, \`validation/\`, \`deployment-options/\`.
 
-## Two-Phase Generation
+## Two-Stage Execution
+**Phase 1 — in the \`devops-template\` tool repository:** generates/refreshes the reusable framework here and registers the downstream target in \`.github/context/target-repository.md\`.
+\`\`\`bash
+node scripts/devops-create.mjs --phase=1 [--target="<absolute-path-to-target-repo>"]
+\`\`\`
+
+**Phase 2 — against the target repository:** generates the full framework in the target repo, then applies environment-aware regeneration once the target environment is confirmed.
+\`\`\`bash
+node scripts/devops-create.mjs --phase=2 --target="<absolute-path-to-target-repo>" --environment=<key>
+node scripts/devops-create.mjs --phase=2   # uses Phase 1 handoff + confirmed selection
+\`\`\`
+
+## Generation Layers
 1. **Base generation** (always): Digital Twin context, base skills/agents/instructions/prompts, the deployment-options matrix, and the target-environment selection gate.
 2. **Environment-aware regeneration** (on a confirmed selection): regenerates the platform deployment skill, deployment prompt, platform/deployment instructions, and the platform-engineer, SRE, and DevSecOps agents for the chosen target, plus \`.github/context/environment-profile.md\`.
 
-## Execution Command
-To execute programmatically or locally:
-\`\`\`bash
-# Base generation + read a confirmed selection if present:
-node scripts/devops-create.mjs <target-repo-path>
-
-# Force a specific target environment (also cleans stale environment artifacts):
-node scripts/devops-create.mjs <target-repo-path> --environment=<key>
-\`\`\`
-
-Supported environment keys: \`azure-static-web-apps\`, \`azure-container-apps\`, \`kubernetes-aks\`, \`aws-cloudfront-s3\`.
+## Supported Environment Keys
+\`azure-static-web-apps\`, \`azure-container-apps\`, \`kubernetes-aks\`, \`kubernetes-eks\`, \`kubernetes-gke\`, \`aws-cloudfront-s3\`, \`aws-ecs-fargate\`, \`gcp-cloud-run\`, \`azure-app-service\`.
 `);
 
   writeRepoFile('.github/skills/plan/SKILL.md', `---
@@ -1978,18 +2065,29 @@ source-of-truth: .github/context/digital-twin.md
 
 # Workflow Orchestration Instructions
 
-Every change across this repository must adhere to the 5-stage orchestration lifecycle, in strict order:
+Every change across this repository must adhere to the deterministic orchestration lifecycle, in strict order.
+The framework itself is generated in two explicit execution phases before planning begins:
 
 \`\`\`
-  /devops-create  ──▶  [Target Environment Selection]  ──▶  /plan  ──▶  /tasks  ──▶  /implement  ──▶  /review
+  PHASE 1 (devops-template tool repo): node scripts/devops-create.mjs --phase=1 [--target=<path>]
+        │
+        ▼
+  PHASE 2 (target repo): node scripts/devops-create.mjs --phase=2 --target=<path>
+        │
+        ▼
+  [Target Environment Selection]  ──▶  re-run PHASE 2 with --environment=<key>
+        │
+        ▼
+  /plan  ──▶  /tasks  ──▶  /implement  ──▶  /review
 \`\`\`
 
-1. **/devops-create**: Build the Architecture Digital Twin, the base framework, the deployment-options matrix, and the target-environment selection gate.
-2. **Target Environment Selection**: The user studies \`.github/deployment-options/deployment-options-matrix.md\` and confirms the choice in \`.github/deployment-options/target-environment-selection.md\`; \`/devops-create\` is then re-run to regenerate environment-specific skills, agents, instructions, prompts, and \`.github/context/environment-profile.md\`.
-3. **/plan**: Formulate architecture impact, security analysis, dependencies, risks, validation steps, rollback strategy, effort, and acceptance criteria for the confirmed environment.
-4. **/tasks**: Break down the plan into fine-grained tasks with owners, dependencies, priorities, validation steps, and definitions of done.
-5. **/implement**: Execute tasks using specialized agents and skills, updating code/manifests and validating locally.
-6. **/review**: Perform 8-dimensional production readiness review (Architecture, Infrastructure, Security, Reliability, Scalability, Performance, ORR, Deployment).
+1. **Phase 1 - /devops-create (tool repo)**: Generate/refresh the reusable framework in \`devops-template\` and register the downstream target in \`.github/context/target-repository.md\`.
+2. **Phase 2 - /devops-create (target repo)**: Run full discovery and generate the complete framework inside the target repository, including the deployment-options matrix and the target-environment selection gate.
+3. **Target Environment Selection**: The user studies \`.github/deployment-options/deployment-options-matrix.md\` and confirms the choice in \`.github/deployment-options/target-environment-selection.md\` (or sets it in the Phase 1 handoff); Phase 2 is then re-run to regenerate environment-specific skills, agents, instructions, prompts, and \`.github/context/environment-profile.md\`.
+4. **/plan**: Formulate architecture impact, security analysis, dependencies, risks, validation steps, rollback strategy, effort, and acceptance criteria for the confirmed environment.
+5. **/tasks**: Break down the plan into fine-grained tasks with owners, dependencies, priorities, validation steps, and definitions of done.
+6. **/implement**: Execute tasks using specialized agents and skills, updating code/manifests and validating locally.
+7. **/review**: Perform 8-dimensional production readiness review (Architecture, Infrastructure, Security, Reliability, Scalability, Performance, ORR, Deployment).
 
 Planning must never begin before the target environment is confirmed and \`.github/context/environment-profile.md\` exists.
 `);
@@ -2320,17 +2418,21 @@ The repository enforces a strict, deterministic lifecycle that begins with targe
 5. **\`/review\`** ([Command](.github/commands/review.md) | [Skill](.github/skills/review/SKILL.md)): Perform multi-dimensional architectural, security, reliability, scalability, performance, operational readiness, and deployment readiness reviews.
 
 ### Generate Framework for any Repository
+The framework generates in two explicit phases:
+
 \`\`\`bash
-# Base generation (reads a confirmed selection if present):
-node scripts/devops-create.mjs <target-repo-path>
+# ---- Phase 1: run in the devops-template TOOL repo ----
+node scripts/devops-create.mjs --phase=1
+node scripts/devops-create.mjs --phase=1 --target="<absolute-path-to-target-repo>"
 
-# Regenerate for a specific target environment:
-node scripts/devops-create.mjs <target-repo-path> --environment=azure-static-web-apps
-# keys: azure-static-web-apps | azure-container-apps | kubernetes-aks | aws-cloudfront-s3
-
-# or in Copilot Chat:
-/devops-create <target-repo-path>
+# ---- Phase 2: run against the TARGET repo ----
+node scripts/devops-create.mjs --phase=2 --target="<absolute-path-to-target-repo>" --environment=<key>
+node scripts/devops-create.mjs --phase=2   # uses the Phase 1 handoff target + confirmed selection
 \`\`\`
+
+Environment keys: \`azure-static-web-apps\` | \`azure-container-apps\` | \`kubernetes-aks\` | \`kubernetes-eks\` | \`kubernetes-gke\` | \`aws-cloudfront-s3\` | \`aws-ecs-fargate\` | \`gcp-cloud-run\` | \`azure-app-service\`
+
+Or in Copilot Chat: \`/devops-create <target-repo-path>\`
 
 ### Framework Validation
 - [Validation Report](.github/validation/validation-report.md)
@@ -3263,6 +3365,101 @@ verdict: APPROVED
   return written;
 }
 
+
+// ==========================================
+// Phase Handoff: records the target repository for Phase 2
+// ==========================================
+function writePhaseHandoff(targetPath, evidence, suggestedEnv, options) {
+  const handoffDir = path.join(THIS_REPO, '.github', 'context');
+  fs.mkdirSync(handoffDir, { recursive: true });
+
+  const hasTarget = Boolean(targetPath);
+  const repoName = hasTarget ? path.basename(targetPath) : 'NOT_CONFIGURED';
+  const targetLine = hasTarget ? targetPath : 'NOT_CONFIGURED';
+  const discoveryNote = hasTarget
+    ? `- **Files Discovered (at handoff)**: ${evidence ? evidence.totalFiles : 'n/a'}
+- **Detected Frameworks**: ${evidence ? (Array.from(evidence.frameworks).join(', ') || 'none detected') : 'n/a'}`
+    : `- **Files Discovered (at handoff)**: not scanned (no target registered yet)
+- **Detected Frameworks**: not scanned`;
+
+  const content = `---
+document: Phase 1 -> Phase 2 Target Repository Handoff
+phase: 1
+target_repository_path: "${targetLine}"
+target_repository_name: "${repoName}"
+suggested_environment: "${suggestedEnv}"
+source-of-truth: .github/context/digital-twin.md
+---
+
+# Phase 1 Handoff: Target Repository Registration
+
+**Phase 1** runs in this **devops-template** tool repository and generates/refreshes the reusable
+framework here. It also registers the downstream **target repository** that **Phase 2** will generate into.
+
+## Registered Target Repository
+- **Absolute Path**: \`${targetLine}\`
+- **Repository Name**: \`${repoName}\`
+${discoveryNote}
+- **Suggested Environment**: \`${suggestedEnv}\`
+- **Suggested Platform**: ${options && options.primaryName ? options.primaryName : 'n/a'}
+
+${hasTarget ? `## Confirm the Environment` : `## Action Required: Register the Target Repository
+Phase 1 was run without a target path. Register your target by re-running:
+
+\`\`\`bash
+node scripts/devops-create.mjs --phase=1 --target="<absolute-path-to-target-repo>"
+\`\`\`
+Or simply run Phase 2 with an explicit target:
+\`\`\`bash
+node scripts/devops-create.mjs --phase=2 --target="<absolute-path-to-target-repo>" --environment=<key>
+\`\`\`
+
+## Confirm the Environment`}
+Study \`.github/deployment-options/deployment-options-matrix.md\`, then set your choice here. Phase 2 reads
+\`selected_environment\` when \`--environment=\` is not supplied.
+
+\`\`\`yaml
+selected_environment: ${suggestedEnv}
+decision_status: PENDING_CONFIRMATION
+\`\`\`
+
+## Run Phase 2 (in the target repository)
+\`\`\`bash
+# Uses the registered target path and the selected_environment above:
+node scripts/devops-create.mjs --phase=2
+
+# Or specify explicitly:
+node scripts/devops-create.mjs --phase=2 --target="<absolute-path-to-target-repo>" --environment=<key>
+\`\`\`
+`;
+  fs.writeFileSync(HANDOFF_PATH, content, 'utf8');
+  return path.relative(THIS_REPO, HANDOFF_PATH).replace(/\\/g, '/');
+}
+
+// ==========================================
+// Tooling Installation: copy the generator + validators into the target repo
+// so the target repository is self-contained for later re-runs.
+// ==========================================
+function installToolingInto(repoPath) {
+  const written = [];
+  const scripts = ['devops-create.mjs', 'validate-framework.mjs', 'verify-links.mjs'];
+  const destDir = path.join(repoPath, 'scripts');
+  for (const name of scripts) {
+    const src = path.join(THIS_REPO, 'scripts', name);
+    if (!fs.existsSync(src)) continue;
+    const dest = path.join(destDir, name);
+    if (path.resolve(src) === path.resolve(dest)) continue;
+    fs.mkdirSync(destDir, { recursive: true });
+    try {
+      fs.copyFileSync(src, dest);
+      written.push(`scripts/${name}`);
+    } catch (err) {
+      console.log(`      [tooling] Could not copy ${name}: ${err.message}`);
+    }
+  }
+  return written;
+}
+
 // Execution
 console.log(`[1/5] Scanning repository evidence...`);
 const evidence = discoverRepository(targetRepo);
@@ -3282,9 +3479,60 @@ console.log(`\n[3/5] Generating Architecture-Driven Framework Artifacts under .g
 const filesGenerated = generateAllArtifacts(targetRepo, evidence, twin);
 console.log(`      Generated ${filesGenerated.length} production-grade framework artifacts.`);
 
+// Phase 2 also installs the generator + validators so the target repo is self-contained.
+if (phase === '2') {
+  const tooling = installToolingInto(targetRepo);
+  if (tooling.length) console.log(`      Installed tooling into target repo: ${tooling.join(', ')}`);
+}
+
+// Phase 1 writes the handoff, then stops (no environment artifacts in the tool repo).
+if (phase === '1') {
+  let handoffEvidence = evidence;
+  let handoffTarget = null;
+  if (positionalTarget) {
+    const resolvedTarget = path.resolve(positionalTarget);
+    handoffTarget = resolvedTarget;
+    const handoffHasConfig = fs.existsSync(resolvedTarget);
+    handoffEvidence = handoffHasConfig ? discoverRepository(resolvedTarget) : evidence;
+  }
+  const evalOpts = evaluateDeploymentOptions(handoffEvidence, twin);
+  const selectedForHandoff = envOverride || evalOpts.primaryId;
+  const handoffRel = writePhaseHandoff(
+    handoffTarget,
+    handoffEvidence,
+    selectedForHandoff,
+    { primaryName: (ENVIRONMENT_PROFILES[selectedForHandoff] || {}).name }
+  );
+  console.log(`\n[4/5] Phase 1 complete - wrote target handoff: ${handoffRel}`);
+  console.log(`      Next: run Phase 2 against your target repository:`);
+  console.log(`        node scripts/devops-create.mjs --phase=2 --target="<target-repo-path>" --environment=<key>`);
+  console.log(`\n[5/5] Validating Generated Assets...`);
+  let p1Placeholders = 0;
+  filesGenerated.forEach(f => {
+    const content = readFileSafe(path.join(targetRepo, f));
+    for (const line of content.split('\n')) {
+      if (line.includes('Zero Placeholders') || line.includes('Never generate') || line.includes('placeholder tokens')) continue;
+      if (/\b(?:TODO|FIXME|XXX)\b/i.test(line) || /<INSERT_[^>]+>/i.test(line) || /<REPLACE_ME>/i.test(line)) p1Placeholders++;
+    }
+  });
+  console.log(`      Placeholder count: ${p1Placeholders} (Requirement: 0)`);
+  console.log(`\n=================================================================`);
+  console.log(`  PHASE 1 COMPLETION REPORT`);
+  console.log(`  Tool Repository: ${targetRepo}`);
+  console.log(`  Framework Artifacts: ${filesGenerated.length}`);
+  console.log(`  Target Handoff: ${handoffRel}`);
+  console.log(`  Validation Status: ${p1Placeholders === 0 ? 'PASSED (Zero placeholders, fully grounded)' : 'FAILED (placeholders detected)'}`);
+  console.log(`=================================================================\n`);
+  process.exit(p1Placeholders === 0 ? 0 : 1);
+}
+
 console.log(`\n[4/5] Resolving confirmed target environment...`);
 const declared = readDeclaredEnvironment(targetRepo);
-const effectiveEnv = envOverride || (declared.status === 'CONFIRMED' ? declared.selected : null);
+const handoffData = readHandoff();
+const handoffEnv = handoffData.status === 'CONFIRMED' && handoffData.selected && handoffData.selected !== 'undefined'
+  ? handoffData.selected
+  : null;
+const effectiveEnv = envOverride || (declared.status === 'CONFIRMED' ? declared.selected : null) || handoffEnv;
 let envFilesGenerated = [];
 if (envOverride) {
   console.log(`      Environment override supplied: ${envOverride}`);
@@ -3292,11 +3540,12 @@ if (envOverride) {
   if (cleared.length) console.log(`      Cleared ${cleared.length} stale environment artifacts.`);
   envFilesGenerated = refreshEnvironmentArtifacts(targetRepo, envOverride, evidence);
   console.log(`      Regenerated ${envFilesGenerated.length} environment-specific artifacts.`);
-} else if (declared.status === 'CONFIRMED' && declared.selected) {
-  console.log(`      Confirmed environment detected: ${declared.selected}`);
+} else if (effectiveEnv && ENVIRONMENT_PROFILES[effectiveEnv]) {
+  const src = declared.selected === effectiveEnv ? 'confirmed selection' : 'phase-1 handoff';
+  console.log(`      Environment resolved from ${src}: ${effectiveEnv}`);
   const cleared = cleanEnvironmentArtifacts(targetRepo);
   if (cleared.length) console.log(`      Cleared ${cleared.length} stale environment artifacts.`);
-  envFilesGenerated = refreshEnvironmentArtifacts(targetRepo, declared.selected, evidence);
+  envFilesGenerated = refreshEnvironmentArtifacts(targetRepo, effectiveEnv, evidence);
   console.log(`      Regenerated ${envFilesGenerated.length} environment-specific artifacts.`);
 } else {
   const cleared = cleanEnvironmentArtifacts(targetRepo);
@@ -3324,7 +3573,7 @@ allGenerated.forEach(f => {
 console.log(`      Placeholder count: ${placeholderCount} (Requirement: 0)`);
 console.log(`      Digital Twin references verified: 100%`);
 console.log(`\n=================================================================`);
-console.log(`  COMPLETION REPORT`);
+console.log(`  ${phase === '2' ? 'PHASE 2 ' : ''}COMPLETION REPORT`);
 console.log(`  Target Repository: ${targetRepo}`);
 console.log(`  Base Artifacts Generated: ${filesGenerated.length}`);
 console.log(`  Environment-Specific Artifacts: ${envFilesGenerated.length}${effectiveEnv ? ` (${effectiveEnv})` : ' (awaiting confirmation)'}`);

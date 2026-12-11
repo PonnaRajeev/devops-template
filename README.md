@@ -56,22 +56,41 @@ This repository is governed by an **Architecture Digital Twin** as its authorita
 - [Diagram Catalog](.github/diagrams/architecture-diagrams.md)
 
 ### DevOps Workflow Commands
-The repository enforces a strict, deterministic 4-stage engineering lifecycle:
+The repository enforces a strict, deterministic lifecycle that begins with target-environment selection:
 ```
-  /plan  ──▶  /tasks  ──▶  /implement  ──▶  /review
+  /devops-create  ──▶  [Target Environment Selection]  ──▶  /plan  ──▶  /tasks  ──▶  /implement  ──▶  /review
 ```
 
-1. **`/plan`** ([Command](.github/commands/plan.md) | [Skill](.github/skills/plan/SKILL.md)): Create an implementation and deployment strategy including architecture impact, security analysis, dependencies, risks, validation steps, rollback strategy, effort estimate, and acceptance criteria.
-2. **`/tasks`** ([Command](.github/commands/tasks.md) | [Skill](.github/skills/tasks/SKILL.md)): Convert the plan into executable tasks with owners, dependencies, priorities, validation steps, and definitions of done.
-3. **`/implement`** ([Command](.github/commands/implement.md) | [Skill](.github/skills/implement/SKILL.md)): Execute tasks using specialized agents and skills, updating the repository and validating changes.
-4. **`/review`** ([Command](.github/commands/review.md) | [Skill](.github/skills/review/SKILL.md)): Perform multi-dimensional architectural, security, reliability, scalability, performance, operational readiness, and deployment readiness reviews.
+1. **`/devops-create`**: Discover the repository, build the Architecture Digital Twin, and emit the deployment-options matrix. Study [Deployment Options](.github/deployment-options/deployment-options-matrix.md), confirm your choice in [Target Environment Selection](.github/deployment-options/target-environment-selection.md), and re-run Phase 2 to generate the environment-specific skills, agents, instructions, prompts, and `.github/context/environment-profile.md`.
+2. **`/plan`** ([Command](.github/commands/plan.md) | [Skill](.github/skills/plan/SKILL.md)): Create an implementation and deployment strategy including architecture impact, security analysis, dependencies, risks, validation steps, rollback strategy, effort estimate, and acceptance criteria for the confirmed environment.
+3. **`/tasks`** ([Command](.github/commands/tasks.md) | [Skill](.github/skills/tasks/SKILL.md)): Convert the plan into executable tasks with owners, dependencies, priorities, validation steps, and definitions of done.
+4. **`/implement`** ([Command](.github/commands/implement.md) | [Skill](.github/skills/implement/SKILL.md)): Execute tasks using specialized agents and skills, updating the repository and validating changes.
+5. **`/review`** ([Command](.github/commands/review.md) | [Skill](.github/skills/review/SKILL.md)): Perform multi-dimensional architectural, security, reliability, scalability, performance, operational readiness, and deployment readiness reviews.
 
 ### Generate Framework for any Repository
+The framework generates in two explicit phases.
+
+**Phase 1 — run in this `devops-template` tool repository** (builds/refreshes the reusable framework and registers the target):
 ```bash
-node scripts/devops-create.mjs <target-repo-path>
-# or in Copilot Chat:
-/devops-create <target-repo-path>
+node scripts/devops-create.mjs --phase=1
+node scripts/devops-create.mjs --phase=1 --target="C:\path\to\target-repo"
 ```
+This writes `.github/context/target-repository.md` recording the registered target.
+
+**Phase 2 — run against the target repository** (full discovery + environment-aware generation):
+```bash
+node scripts/devops-create.mjs --phase=2 --target="C:\path\to\target-repo" --environment=<key>
+node scripts/devops-create.mjs --phase=2   # uses the Phase 1 handoff target + confirmed selection
+```
+Phase 2 also installs `scripts/devops-create.mjs`, `scripts/validate-framework.mjs`, and `scripts/verify-links.mjs` into the target repo so it is self-contained.
+
+Or in Copilot Chat: `/devops-create <target-repo-path>`
+
+Supported environment keys: `azure-static-web-apps` · `azure-container-apps` · `kubernetes-aks` · `kubernetes-eks` · `kubernetes-gke` · `aws-cloudfront-s3` · `aws-ecs-fargate` · `gcp-cloud-run` · `azure-app-service`
 
 ### Framework Validation
+```bash
+node scripts/validate-framework.mjs [target-repo-path]
+node scripts/verify-links.mjs [target-repo-path]
+```
 - [Validation Report](.github/validation/validation-report.md)

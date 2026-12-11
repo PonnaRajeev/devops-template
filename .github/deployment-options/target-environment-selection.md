@@ -58,11 +58,11 @@ If you wish to change your target deployment environment, update the frontmatter
    ```
 3. **Regenerate** the environment-specific artifacts for your choice:
    ```bash
-   # Re-run and let it read the confirmed selection:
-   node scripts/devops-create.mjs <target-repo>
+   # Phase 2 re-run: reads the confirmed selection and applies environment-aware regeneration:
+   node scripts/devops-create.mjs --phase=2 --target="<absolute-path-to-target-repo>"
 
    # Or force a specific environment without editing this file:
-   node scripts/devops-create.mjs <target-repo> --environment=<chosen-key>
+   node scripts/devops-create.mjs --phase=2 --target="<absolute-path-to-target-repo>" --environment=<chosen-key>
    ```
 4. **Then** execute the architecture-driven lifecycle:
    ```bash

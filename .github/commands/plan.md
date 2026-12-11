@@ -16,10 +16,10 @@ Before executing `/plan`, inspect the deployment feasibility options in:
 - [Deployment Options Matrix](../deployment-options/deployment-options-matrix.md)
 - [Target Environment Selection](../deployment-options/target-environment-selection.md)
 
-The user confirms the target environment in `.github/deployment-options/target-environment-selection.md`. Once confirmed, re-run `/devops-create` (or pass `--environment=<key>`) so the environment-specific skills, agents, instructions, and `.github/context/environment-profile.md` are generated before planning:
+The user confirms the target environment in `.github/deployment-options/target-environment-selection.md`. Once confirmed, re-run Phase 2 of `/devops-create` (or pass `--environment=<key>`) so the environment-specific skills, agents, instructions, and `.github/context/environment-profile.md` are generated before planning:
 ```bash
-node scripts/devops-create.mjs <target-repo> --environment=azure-static-web-apps
-# keys: azure-static-web-apps | azure-container-apps | kubernetes-aks | aws-cloudfront-s3
+node scripts/devops-create.mjs --phase=2 --target="<absolute-path-to-target-repo>" --environment=azure-static-web-apps
+# keys: azure-static-web-apps | azure-container-apps | kubernetes-aks | kubernetes-eks | kubernetes-gke | aws-cloudfront-s3 | aws-ecs-fargate | gcp-cloud-run | azure-app-service
 ```
 
 ## Mandatory Inputs & Context Grounding
