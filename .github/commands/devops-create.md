@@ -23,3 +23,5 @@ Generates the complete Architecture Digital Twin and initializes:
 - `.github/tasks/`
 - `.github/reviews/`
 - `.github/validation/`
+- `.github/deployment-options/` (Deployment options matrix, security/scalability/cost analysis, and target selection gate)
+- `.github/deployment-options/` (Deployment options matrix, security/scalability/cost analysis, and target selection gate)

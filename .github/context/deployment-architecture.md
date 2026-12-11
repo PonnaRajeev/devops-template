@@ -20,6 +20,17 @@ parent: .github/context/digital-twin.md
 - Stage 6: Platform Lead Approval Gate
 - Stage 7: Production Canary / Rolling Deployment with Automated Rollback Guard
 
+## Target Deployment Options & Selection Gate
+Before creating an implementation and deployment plan with `/plan`, the engineer must study the options evaluated in:
+- [Deployment Options Matrix](../deployment-options/deployment-options-matrix.md)
+- [Target Environment Selection](../deployment-options/target-environment-selection.md)
+
+Supported environments evaluated for this repository:
+- **Azure Static Web Apps (`azure-static-web-apps`)**: Global edge distribution, zero server maintenance, built-in PR previews, lowest TCO ($0-$9/mo).
+- **Azure Container Apps (`azure-container-apps`)**: Serverless managed containers with scale-to-zero, ideal for running containerized Node server and healthchecks.
+- **Enterprise Kubernetes (`kubernetes-aks`)**: Enterprise cluster orchestration utilizing existing `k8s/` manifests and PodDisruptionBudgets.
+- **AWS S3 + CloudFront (`aws-cloudfront-s3`)**: AWS-native static edge distribution alternative.
+
 ## Deployment References
 - [Architecture Digital Twin](digital-twin.md)
 - [Deployment Topology Diagram](../diagrams/deployment-topology.mmd)

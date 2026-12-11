@@ -10,7 +10,7 @@ The system is structured as an enterprise-grade service engineered for high reli
 
 ## Core Architecture Components
 ### 1.1 Core Application Service
-- **Functional Scope**: Primary application service (YAML, JavaScript; Enterprise Platform)
+- **Functional Scope**: Primary application service (YAML, JavaScript, Python; Enterprise Platform)
 - **Mapped Source Evidence**:
   - `framework-core`
   - `scripts/devops-create.mjs`

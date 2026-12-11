@@ -29,7 +29,8 @@ const dirs = [
   '.github/plans',
   '.github/tasks',
   '.github/reviews',
-  '.github/validation'
+  '.github/validation',
+  '.github/deployment-options'
 ];
 dirs.forEach(d => {
   if (!fs.existsSync(d) || !fs.statSync(d).isDirectory()) {
@@ -38,7 +39,7 @@ dirs.forEach(d => {
   }
 });
 
-// 2. Context Files
+// 2. Context Files & Deployment Options
 [
   '.github/context/digital-twin.md',
   '.github/context/system-architecture.md',
@@ -49,7 +50,9 @@ dirs.forEach(d => {
   '.github/context/data-flows.md',
   '.github/context/network-flows.md',
   '.github/context/service-dependencies.md',
-  '.github/context/platform-architecture.md'
+  '.github/context/platform-architecture.md',
+  '.github/deployment-options/deployment-options-matrix.md',
+  '.github/deployment-options/target-environment-selection.md'
 ].forEach(assertFile);
 
 // 3. Commands
