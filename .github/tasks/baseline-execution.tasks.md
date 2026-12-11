@@ -1,16 +1,15 @@
 ---
-tasks: Baseline Architecture Tasks
+tasks: Baseline Architecture Tasks (Pre-Selection)
 source-plan: .github/plans/baseline-deployment.plan.md
 grounding: .github/context/digital-twin.md
+status: PENDING_TARGET_CONFIRMATION
 ---
 
 # Executable Tasks Backlog: devops-template
 
 | Task ID | Title | Assigned Agent | Priority | Dependencies | Validation Step | Definition of Done |
 |---|---|---|---|---|---|---|
-| `TASK-001` | Construct Architecture Digital Twin | DevOps Architect | Critical | None | Check `.github/context/digital-twin.md` | All 9 context files created with 0 placeholders |
-| `TASK-002` | Generate Architecture & Flow Diagrams | DevOps Architect | High | `TASK-001` | Render Mermaid diagrams | 6 valid Mermaid diagram files in `.github/diagrams/` |
-| `TASK-003` | Establish Workflow Orchestration Commands | Release Orchestrator | Critical | `TASK-001` | Verify `.github/commands/` | /plan, /tasks, /implement, /review commands active |
-| `TASK-004` | Configure Specialized Agent Personas | Platform Engineer | High | `TASK-001` | Inspect `.github/agents/` | 5 specialized agent personas configured |
-| `TASK-005` | Enforce CI/CD Orchestration Enforcer | DevSecOps Engineer | High | `TASK-003` | Trigger GitHub Actions workflow | `devops-orchestration.yaml` passes cleanly |
-| `TASK-006` | Complete 8-Dimensional Readiness Review | SRE Engineer | Critical | `TASK-005` | Generate review report | `baseline-readiness.review.md` status APPROVED |
+| `TASK-001` | Review Deployment Options Matrix | DevOps Architect | Critical | None | Inspect `.github/deployment-options/deployment-options-matrix.md` | Options reviewed across security, scalability, and cost |
+| `TASK-002` | Confirm Target Environment | Platform Lead | Critical | `TASK-001` | Set `decision_status: CONFIRMED` in `target-environment-selection.md` | Target environment chosen and justified |
+| `TASK-003` | Trigger Environment Regeneration | Release Orchestrator | Critical | `TASK-002` | Run `node scripts/devops-create.mjs <repo>` | Environment-specific skills, agents, instructions generated |
+| `TASK-004` | Execute Architecture Planning | DevOps Architect | High | `TASK-003` | Run `/plan` | Environment-grounded plan produced |

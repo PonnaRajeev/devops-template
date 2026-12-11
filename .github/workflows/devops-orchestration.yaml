@@ -2,13 +2,12 @@ name: DevOps Workflow Orchestration Enforcer
 
 on:
   pull_request:
-    branches: [main, develop]
-  push:
-    branches: [main]
+    paths:
+      - '.github/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   validate-orchestration:
@@ -16,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Source Code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2 (Pinned SHA)
 
       - name: Verify Architecture Digital Twin Integrity
         run: |

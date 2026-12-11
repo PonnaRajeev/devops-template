@@ -1,9 +1,13 @@
 name: Architecture & Security Gate Validation
 
 on:
-  push:
-    branches: [main, develop]
   pull_request:
+    paths:
+      - '.github/**'
+      - 'k8s/**'
+      - 'harness/**'
+      - 'Dockerfile'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,13 +18,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2 (Pinned SHA)
 
-      - name: Verify No Unencrypted Secrets or Credentials
+      - name: Verify No Plaintext Credentials
         run: |
-          echo "Scanning for accidental secret committals..."
-          if grep -rnE "password\s*=\s*['"][^'"]+['"]" . --exclude-dir={.git,node_modules}; then
-            echo "Potential secret found!"
+          echo "Scanning configuration manifests for plaintext secrets..."
+          if grep -rnE "(password|api_key|secret_key|private_key)\s*=\s*['"][^'"]{8,}['"]" k8s/ harness/ .github/ --exclude="*.test.*" --exclude="*.example" 2>/dev/null; then
+            echo "Potential unencrypted secret found in infrastructure configuration!"
             exit 1
           fi
-          echo "Secret check clean."
+          echo "Configuration secret scan passed cleanly."

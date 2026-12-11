@@ -3,6 +3,20 @@ import * as path from 'node:path';
 
 let brokenCount = 0;
 
+function readFileWithRetry(filePath, retries = 5) {
+  for (let i = 0; i < retries; i++) {
+    try {
+      return fs.readFileSync(filePath, 'utf8');
+    } catch (err) {
+      if (err.code === 'EBUSY' && i < retries - 1) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
 function checkLinks(dir) {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {
@@ -10,7 +24,7 @@ function checkLinks(dir) {
     if (entry.isDirectory()) {
       checkLinks(full);
     } else if (entry.name.endsWith('.md')) {
-      const content = fs.readFileSync(full, 'utf8');
+      const content = readFileWithRetry(full);
       const linkMatches = content.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g);
       for (const m of linkMatches) {
         const link = m[2];

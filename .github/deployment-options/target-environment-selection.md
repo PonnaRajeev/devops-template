@@ -1,5 +1,5 @@
 ---
-selected_environment: azure-static-web-apps # Options: azure-static-web-apps | azure-container-apps | kubernetes-aks | aws-cloudfront-s3
+selected_environment: azure-static-web-apps # Options: azure-static-web-apps | azure-container-apps | kubernetes-aks | kubernetes-eks | kubernetes-gke | aws-cloudfront-s3 | aws-ecs-fargate | gcp-cloud-run | azure-app-service
 environment_tier: production       # Options: development | staging | production
 target_region: eastus2             # Cloud region
 decision_status: PENDING_CONFIRMATION # Options: PENDING_CONFIRMATION | CONFIRMED
@@ -32,12 +32,17 @@ skills, agents, instructions, prompts, and context (see the [Environment-Aware R
 ## Alternative Available Environments
 If you wish to change your target deployment environment, update the frontmatter of this file with one of the following keys:
 
-| Environment Key | Platform / Service | Primary Fit Rationale | Estimated Monthly Cost |
-|---|---|---|---|
-| `azure-static-web-apps` | Azure Static Web Apps | Optimal for React/Vite SPAs with global CDN and zero server maintenance | $0 - $9 / month |
-| `azure-container-apps` | Azure Container Apps | Ideal for running `server.mjs` / `Dockerfile` with scale-to-zero and low ops | $0 - $25 / month |
-| `kubernetes-aks` | Azure AKS / Enterprise K8s | Required for existing `k8s/` manifests, multi-tenant clusters, and PDBs | $70 - $200+ / month |
-| `aws-cloudfront-s3` | AWS S3 + CloudFront | AWS-native edge distribution for organizations standardized on AWS | $1 - $10 / month |
+| Environment Key | Cloud Provider | Architecture & Service | Primary Fit Rationale | Estimated Monthly Cost |
+|---|---|---|---|---|
+| `azure-static-web-apps` | Microsoft Azure | Global Edge CDN + Optional Backend | Optimal for React/Vite SPAs with global CDN and zero server maintenance | $0 - $9 / month |
+| `azure-container-apps` | Microsoft Azure | Serverless Managed Containers (KEDA) | Ideal for running `server.mjs` / `Dockerfile` with scale-to-zero and low ops | $0 - $25 / month |
+| `kubernetes-aks` | Microsoft Azure | Enterprise Kubernetes (AKS) | Required for existing `k8s/` manifests, multi-tenant clusters, and PDBs | $70 - $200+ / month |
+| `kubernetes-eks` | Amazon Web Services | Enterprise Kubernetes (EKS) | AWS enterprise cluster standard utilizing existing manifests and IRSA | $73 + node compute / mo |
+| `kubernetes-gke` | Google Cloud Platform | Enterprise Kubernetes (GKE) | GCP enterprise cluster standard with GKE Autopilot automated nodes | $73 + pod compute / mo |
+| `aws-cloudfront-s3` | Amazon Web Services | S3 Bucket + CloudFront Edge CDN | AWS-native edge distribution for static SPAs and frontend builds | $1 - $10 / month |
+| `aws-ecs-fargate` | Amazon Web Services | AWS Fargate Serverless Containers | Serverless container execution with ALB ingress and IAM Task Roles | Pay-as-you-go per vCPU/GiB |
+| `gcp-cloud-run` | Google Cloud Platform | Serverless Managed Containers | Ultra-fast cold starts, scale-to-zero, and pay-per-request container execution | $0 - $25 / month |
+| `azure-app-service` | Microsoft Azure | PaaS Web App / Linux Container | Dedicated PaaS hosting with deployment slot swaps and EasyAuth | $13 - $75+ / month |
 
 ---
 
