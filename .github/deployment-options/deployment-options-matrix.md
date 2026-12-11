@@ -11,7 +11,7 @@ source-of-truth: true
 ## 1. Executive Summary & Repository Baseline
 Based on physical repository evidence, `devops-template` has been analyzed across its runtime, build artifacts, container definitions, and cloud configuration:
 - **Application Core**: `architecture-driven-devops-template` (Version 1.0.0)
-- **Frameworks & Languages**: Modern Web Application (YAML, JavaScript, Python)
+- **Frameworks & Languages**: Modern Web Application (YAML, JavaScript)
 - **Client Tier**: Standard Client Tier
 - **Server Tier**: Node.js server.mjs serving /api/health and /runtime-config.js on port 3000
 - **Container Packaging**: No containerfile detected

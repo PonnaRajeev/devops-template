@@ -6,7 +6,7 @@ parent: .github/context/digital-twin.md
 # Runtime Architecture: devops-template
 
 ## Execution Engine
-- **Runtime Environment**: YAML, JavaScript, Python
+- **Runtime Environment**: YAML, JavaScript
 - **Entry Points**:
   - `scripts/devops-create.mjs`
 

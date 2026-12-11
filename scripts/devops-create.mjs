@@ -24,7 +24,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 // CLI entry point
-const rawTarget = process.argv[2];
+const args = process.argv.slice(2);
+const envFlagArg = args.find(a => a.startsWith('--environment=') || a.startsWith('--target-env='));
+const envOverride = envFlagArg ? envFlagArg.split('=').slice(1).join('=').trim() : null;
+const positionalArgs = args.filter(a => !a.startsWith('--'));
+const rawTarget = positionalArgs[0];
 const targetRepo = rawTarget ? path.resolve(rawTarget) : process.cwd();
 
 console.log(`\n=================================================================`);
@@ -699,25 +703,29 @@ Before proceeding to **/plan**, you must confirm your target deployment environm
 selected_environment: ${primaryId} # Options: azure-static-web-apps | azure-container-apps | kubernetes-aks | aws-cloudfront-s3
 environment_tier: production       # Options: development | staging | production
 target_region: eastus2             # Cloud region
-decision_status: CONFIRMED         # Options: PENDING_CONFIRMATION | CONFIRMED
-selected_by: Platform Lead
-date_selected: 2026-12-11
+decision_status: PENDING_CONFIRMATION # Options: PENDING_CONFIRMATION | CONFIRMED
+selected_by: PENDING_USER_DECISION
+date_selected: PENDING
 business_justification: "${primaryFitReason.replace(/"/g, "'")}"
 ---
 
 # Target Environment Selection & Declaration: ${evidence.repoName}
 
 ## Overview
-This document records the confirmed target deployment environment for **\`${evidence.repoName}\`**.
-All subsequent planning (\`/plan\`), task decomposition (\`/tasks\`), implementation (\`/implement\`), and reviews (\`/review\`) will be strictly grounded in this selection.
+This document records the deployment-options study and the target deployment environment decision for **\`${evidence.repoName}\`**.
+It is generated in **PENDING_CONFIRMATION** state. You must study the options in
+[Deployment Options Matrix](./deployment-options-matrix.md), then record your decision here before planning.
 
-## Confirmed Environment Details
-- **Selected Environment Key**: \`${primaryId}\`
-- **Target Platform**: \`${primaryName}\`
-- **Deployment Tier**: \`Production\`
+Once \`decision_status\` is \`CONFIRMED\`, re-running \`/devops-create\` regenerates the environment-specific
+skills, agents, instructions, prompts, and context (see the [Environment-Aware Regeneration](#environment-aware-regeneration) section).
+
+## Suggested Environment (Awaiting Your Confirmation)
+- **Suggested Environment Key**: \`${primaryId}\`
+- **Suggested Platform**: \`${primaryName}\`
+- **Deployment Tier**: \`Production\` (adjust to development/staging as needed)
 - **Target Cloud Region**: \`eastus2\` (Default Enterprise Region)
-- **Decision Status**: \`CONFIRMED\`
-- **Business & Technical Justification**:
+- **Decision Status**: \`PENDING_CONFIRMATION\`
+- **Evidence-Based Suggestion Rationale**:
   > ${primaryFitReason}
 
 ---
@@ -734,19 +742,44 @@ If you wish to change your target deployment environment, update the frontmatter
 
 ---
 
-## How to Proceed to /plan
+## How to Confirm and Proceed
 
-You can now trigger the architecture-driven planning phase:
+1. **Study** the full analysis in [deployment-options-matrix.md](./deployment-options-matrix.md).
+2. **Confirm** your choice by editing the frontmatter above:
+   \`\`\`yaml
+   selected_environment: <chosen-key>
+   decision_status: CONFIRMED
+   selected_by: <your-name-or-role>
+   date_selected: <YYYY-MM-DD>
+   \`\`\`
+3. **Regenerate** the environment-specific artifacts for your choice:
+   \`\`\`bash
+   # Re-run and let it read the confirmed selection:
+   node scripts/devops-create.mjs <target-repo>
 
-\`\`\`bash
-# Uses the environment declared in this file:
-/plan
+   # Or force a specific environment without editing this file:
+   node scripts/devops-create.mjs <target-repo> --environment=<chosen-key>
+   \`\`\`
+4. **Then** execute the architecture-driven lifecycle:
+   \`\`\`bash
+   /plan      # reads .github/context/environment-profile.md
+   /tasks
+   /implement
+   /review
+   \`\`\`
 
-# Or override explicitly via CLI:
-/plan target-env: ${primaryId}
-\`\`\`
+## Environment-Aware Regeneration
+On a confirmed selection, \`/devops-create\` regenerates:
+- \`.github/skills/deploy-<env>/SKILL.md\` — platform deployment skill
+- \`.github/instructions/platform.instructions.md\` — platform-specific standards
+- \`.github/instructions/deployment.instructions.md\` — platform-specific delivery standards
+- \`.github/agents/platform-engineer.agent.md\` — platform engineer adjusted to the target
+- \`.github/agents/sre-observability-engineer.agent.md\` — SRE/observability adjusted to the target
+- \`.github/agents/devsecops-engineer.agent.md\` — security controls for the target
+- \`.github/context/environment-profile.md\` — selected environment context (source of truth)
+- \`.github/validation/environment-readiness.md\` — environment readiness verification
 
-The **/plan** command will read this declaration and formulate:
+The **/plan** command reads the confirmed environment and formulates:
 1. Target platform architecture and manifest requirements.
 2. Platform-specific security controls (TLS, Managed Identity, WAF, Secret Stores).
 3. Scalability, auto-scaling thresholds, and resource allocations.
@@ -796,7 +829,12 @@ function generateAllArtifacts(repoPath, evidence, twin) {
   // ==========================================
   const { matrixMd, selectionMd, primaryId } = evaluateDeploymentOptions(evidence, twin);
   writeRepoFile('.github/deployment-options/deployment-options-matrix.md', matrixMd);
-  writeRepoFile('.github/deployment-options/target-environment-selection.md', selectionMd);
+  // Preserve a user-confirmed selection; only (re)seed the pending template when absent or still pending.
+  const existingSelection = readFileSafe(path.join(repoPath, '.github/deployment-options/target-environment-selection.md'));
+  const existingConfirmed = /^decision_status:\s*CONFIRMED/mi.test(existingSelection);
+  if (!existingSelection || !existingConfirmed) {
+    writeRepoFile('.github/deployment-options/target-environment-selection.md', selectionMd);
+  }
 
   // ==========================================
   // 1. .github/context/ (9 Context files + Digital Twin Master)
@@ -1299,21 +1337,19 @@ Before executing \`/plan\`, inspect the deployment feasibility options in:
 - [Deployment Options Matrix](../deployment-options/deployment-options-matrix.md)
 - [Target Environment Selection](../deployment-options/target-environment-selection.md)
 
-The user confirms the target environment in \`.github/deployment-options/target-environment-selection.md\` or supplies it directly:
+The user confirms the target environment in \`.github/deployment-options/target-environment-selection.md\`. Once confirmed, re-run \`/devops-create\` (or pass \`--environment=<key>\`) so the environment-specific skills, agents, instructions, and \`.github/context/environment-profile.md\` are generated before planning:
 \`\`\`bash
-/plan target-env: azure-static-web-apps
-# or
-/plan target-env: azure-container-apps
-# or
-/plan target-env: kubernetes-aks
+node scripts/devops-create.mjs <target-repo> --environment=azure-static-web-apps
+# keys: azure-static-web-apps | azure-container-apps | kubernetes-aks | aws-cloudfront-s3
 \`\`\`
 
 ## Mandatory Inputs & Context Grounding
 1. \`.github/context/digital-twin.md\` (Master source of truth)
-2. \`.github/deployment-options/target-environment-selection.md\` (Confirmed target deployment platform)
-3. \`.github/context/system-architecture.md\`
-4. \`.github/context/deployment-architecture.md\`
-5. \`.github/context/security-architecture.md\`
+2. \`.github/context/environment-profile.md\` (Confirmed target environment profile)
+3. \`.github/deployment-options/target-environment-selection.md\` (Confirmed target selection record)
+4. \`.github/context/system-architecture.md\`
+5. \`.github/context/deployment-architecture.md\`
+6. \`.github/context/security-architecture.md\`
 
 ## Output Specifications
 Every plan generated by \`/plan\` must include:
@@ -1446,7 +1482,27 @@ Generates the complete Architecture Digital Twin and initializes:
 - \`.github/reviews/\`
 - \`.github/validation/\`
 - \`.github/deployment-options/\` (Deployment options matrix, security/scalability/cost analysis, and target selection gate)
-- \`.github/deployment-options/\` (Deployment options matrix, security/scalability/cost analysis, and target selection gate)
+
+## Two-Phase Generation
+1. **Base Generation**: emits the Architecture Digital Twin, base skills/agents/instructions/prompts, the deployment-options matrix, and the target-environment selection gate (\`PENDING_CONFIRMATION\`).
+2. **Environment-Aware Regeneration**: once the target environment is confirmed (in \`target-environment-selection.md\` or via \`--environment=<key>\`), regenerates:
+   - \`.github/skills/deploy-<env>/SKILL.md\`
+   - \`.github/prompts/deploy-<env>.prompt.md\`
+   - \`.github/instructions/platform.instructions.md\`
+   - \`.github/instructions/deployment.instructions.md\`
+   - \`.github/agents/platform-engineer.agent.md\`
+   - \`.github/agents/sre-observability-engineer.agent.md\`
+   - \`.github/agents/devsecops-engineer.agent.md\`
+   - \`.github/context/environment-profile.md\`
+   - \`.github/validation/environment-readiness.md\`
+   and appends the selected-environment section to \`.github/context/digital-twin.md\` and \`.github/copilot-instructions.md\`.
+
+## Usage
+\`\`\`bash
+node scripts/devops-create.mjs <target-repo-path>                     # base + read confirmed selection
+node scripts/devops-create.mjs <target-repo-path> --environment=<key> # force target environment
+\`\`\`
+Supported keys: \`azure-static-web-apps\`, \`azure-container-apps\`, \`kubernetes-aks\`, \`aws-cloudfront-s3\`.
 `);
 
   // ==========================================
@@ -1465,9 +1521,11 @@ You are the **Principal DevOps Architect**. Analyze the user request and ground 
 ## Parameter Injection
 - Change Request: {{input}}
 - Source of Truth: \`.github/context/digital-twin.md\`
+- Confirmed Environment: \`.github/context/environment-profile.md\`
 
 ## Non-Negotiable Constraints
 - Every change must cite specific files from \`.github/context/\`.
+- The plan must match the confirmed target environment in \`.github/context/environment-profile.md\`.
 - Must provide rollback strategy and acceptance criteria.
 - Zero secrets or placeholders allowed.
 
@@ -1578,13 +1636,23 @@ Discovers and documents:
 - Network Topology, Dependencies, & Integrations
 
 Builds the complete **Architecture Digital Twin** as the single source of truth and generates all directories under \`.github/\`:
-\`context/\`, \`agents/\`, \`skills/\`, \`instructions/\`, \`prompts/\`, \`commands/\`, \`workflows/\`, \`diagrams/\`, \`plans/\`, \`tasks/\`, \`reviews/\`, \`validation/\`.
+\`context/\`, \`agents/\`, \`skills/\`, \`instructions/\`, \`prompts/\`, \`commands/\`, \`workflows/\`, \`diagrams/\`, \`plans/\`, \`tasks/\`, \`reviews/\`, \`validation/\`, \`deployment-options/\`.
+
+## Two-Phase Generation
+1. **Base generation** (always): Digital Twin context, base skills/agents/instructions/prompts, the deployment-options matrix, and the target-environment selection gate.
+2. **Environment-aware regeneration** (on a confirmed selection): regenerates the platform deployment skill, deployment prompt, platform/deployment instructions, and the platform-engineer, SRE, and DevSecOps agents for the chosen target, plus \`.github/context/environment-profile.md\`.
 
 ## Execution Command
 To execute programmatically or locally:
 \`\`\`bash
+# Base generation + read a confirmed selection if present:
 node scripts/devops-create.mjs <target-repo-path>
+
+# Force a specific target environment (also cleans stale environment artifacts):
+node scripts/devops-create.mjs <target-repo-path> --environment=<key>
 \`\`\`
+
+Supported environment keys: \`azure-static-web-apps\`, \`azure-container-apps\`, \`kubernetes-aks\`, \`aws-cloudfront-s3\`.
 `);
 
   writeRepoFile('.github/skills/plan/SKILL.md', `---
@@ -1791,10 +1859,11 @@ source-of-truth: .github/context/deployment-architecture.md
 
 # Deployment Instructions
 
-1. **Zero-Downtime Updates**: Deployments must utilize RollingUpdate with \`maxSurge: 1\` and \`maxUnavailable: 0\`.
-2. **Promotion Pipeline**: Changes must advance sequentially: Development -> Staging -> Production.
-3. **Approval Gates**: Production promotions require explicit Platform Lead review and approval.
-4. **Automated Rollback**: Any probe failure during verification must immediately trigger automated rollback.
+1. **Target Environment First**: Deployment configuration must match the confirmed environment in \`.github/context/environment-profile.md\`. Do not author platform-specific manifests before that profile exists.
+2. **Zero-Downtime Updates**: Deployments must utilize RollingUpdate with \`maxSurge: 1\` and \`maxUnavailable: 0\` (or the platform-native zero-downtime equivalent).
+3. **Promotion Pipeline**: Changes must advance sequentially: Development -> Staging -> Production.
+4. **Approval Gates**: Production promotions require explicit Platform Lead review and approval.
+5. **Automated Rollback**: Any probe failure during verification must immediately trigger automated rollback.
 `);
 
   writeRepoFile('.github/instructions/security.instructions.md', `---
@@ -1840,16 +1909,20 @@ source-of-truth: .github/context/digital-twin.md
 
 # Workflow Orchestration Instructions
 
-Every change across this repository must adhere to the 4-phase orchestration lifecycle:
+Every change across this repository must adhere to the 5-stage orchestration lifecycle, in strict order:
 
 \`\`\`
-  /plan  ──▶  /tasks  ──▶  /implement  ──▶  /review
+  /devops-create  ──▶  [Target Environment Selection]  ──▶  /plan  ──▶  /tasks  ──▶  /implement  ──▶  /review
 \`\`\`
 
-1. **/plan**: Formulate architecture impact, security analysis, dependencies, risks, validation steps, rollback strategy, effort, and acceptance criteria.
-2. **/tasks**: Break down the plan into fine-grained tasks with owners, dependencies, priorities, validation steps, and definitions of done.
-3. **/implement**: Execute tasks using specialized agents and skills, updating code/manifests and validating locally.
-4. **/review**: Perform 8-dimensional production readiness review (Architecture, Infrastructure, Security, Reliability, Scalability, Performance, ORR, Deployment).
+1. **/devops-create**: Build the Architecture Digital Twin, the base framework, the deployment-options matrix, and the target-environment selection gate.
+2. **Target Environment Selection**: The user studies \`.github/deployment-options/deployment-options-matrix.md\` and confirms the choice in \`.github/deployment-options/target-environment-selection.md\`; \`/devops-create\` is then re-run to regenerate environment-specific skills, agents, instructions, prompts, and \`.github/context/environment-profile.md\`.
+3. **/plan**: Formulate architecture impact, security analysis, dependencies, risks, validation steps, rollback strategy, effort, and acceptance criteria for the confirmed environment.
+4. **/tasks**: Break down the plan into fine-grained tasks with owners, dependencies, priorities, validation steps, and definitions of done.
+5. **/implement**: Execute tasks using specialized agents and skills, updating code/manifests and validating locally.
+6. **/review**: Perform 8-dimensional production readiness review (Architecture, Infrastructure, Security, Reliability, Scalability, Performance, ORR, Deployment).
+
+Planning must never begin before the target environment is confirmed and \`.github/context/environment-profile.md\` exists.
 `);
 
   writeRepoFile('.github/instructions/digital-twin.instructions.md', `---
@@ -2187,19 +2260,26 @@ This repository is governed by an **Architecture Digital Twin** as its authorita
 - [Diagram Catalog](.github/diagrams/architecture-diagrams.md)
 
 ### DevOps Workflow Commands
-The repository enforces a strict, deterministic 4-stage engineering lifecycle:
+The repository enforces a strict, deterministic lifecycle that begins with target-environment selection:
 \`\`\`
-  /plan  ──▶  /tasks  ──▶  /implement  ──▶  /review
+  /devops-create  ──▶  [Target Environment Selection]  ──▶  /plan  ──▶  /tasks  ──▶  /implement  ──▶  /review
 \`\`\`
 
-1. **\`/plan\`** ([Command](.github/commands/plan.md) | [Skill](.github/skills/plan/SKILL.md)): Create an implementation and deployment strategy including architecture impact, security analysis, dependencies, risks, validation steps, rollback strategy, effort estimate, and acceptance criteria.
-2. **\`/tasks\`** ([Command](.github/commands/tasks.md) | [Skill](.github/skills/tasks/SKILL.md)): Convert the plan into executable tasks with owners, dependencies, priorities, validation steps, and definitions of done.
-3. **\`/implement\`** ([Command](.github/commands/implement.md) | [Skill](.github/skills/implement/SKILL.md)): Execute tasks using specialized agents and skills, updating the repository and validating changes.
-4. **\`/review\`** ([Command](.github/commands/review.md) | [Skill](.github/skills/review/SKILL.md)): Perform multi-dimensional architectural, security, reliability, scalability, performance, operational readiness, and deployment readiness reviews.
+1. **\`/devops-create\`**: Discovers the repository, builds the Architecture Digital Twin, and emits the deployment-options matrix. Study [Deployment Options](.github/deployment-options/deployment-options-matrix.md), confirm your choice in [Target Environment Selection](.github/deployment-options/target-environment-selection.md), and re-run \`/devops-create\` (or pass \`--environment=<key>\`) to generate the environment-specific skills, agents, instructions, prompts, and \`.github/context/environment-profile.md\`.
+2. **\`/plan\`** ([Command](.github/commands/plan.md) | [Skill](.github/skills/plan/SKILL.md)): Create an implementation and deployment strategy including architecture impact, security analysis, dependencies, risks, validation steps, rollback strategy, effort estimate, and acceptance criteria for the confirmed environment.
+3. **\`/tasks\`** ([Command](.github/commands/tasks.md) | [Skill](.github/skills/tasks/SKILL.md)): Convert the plan into executable tasks with owners, dependencies, priorities, validation steps, and definitions of done.
+4. **\`/implement\`** ([Command](.github/commands/implement.md) | [Skill](.github/skills/implement/SKILL.md)): Execute tasks using specialized agents and skills, updating the repository and validating changes.
+5. **\`/review\`** ([Command](.github/commands/review.md) | [Skill](.github/skills/review/SKILL.md)): Perform multi-dimensional architectural, security, reliability, scalability, performance, operational readiness, and deployment readiness reviews.
 
 ### Generate Framework for any Repository
 \`\`\`bash
+# Base generation (reads a confirmed selection if present):
 node scripts/devops-create.mjs <target-repo-path>
+
+# Regenerate for a specific target environment:
+node scripts/devops-create.mjs <target-repo-path> --environment=azure-static-web-apps
+# keys: azure-static-web-apps | azure-container-apps | kubernetes-aks | aws-cloudfront-s3
+
 # or in Copilot Chat:
 /devops-create <target-repo-path>
 \`\`\`
@@ -2224,10 +2304,10 @@ You are the enterprise DevOps AI engineering system for this repository.
 All planning, tasks, implementation, and reviews are strictly grounded in the **Architecture Digital Twin** at \`.github/context/digital-twin.md\`.
 
 ## Non-Negotiable Operational Rules
-1. **Source of Truth Primacy**: Before proposing or making any changes, consult \`.github/context/digital-twin.md\`.
-2. **Enforce 4-Phase Lifecycle**:
-   \`/plan\` → \`/tasks\` → \`/implement\` → \`/review\`
-   Never jump directly to implementation without an approved plan and task backlog.
+1. **Source of Truth Primacy**: Before proposing or making any changes, consult \`.github/context/digital-twin.md\` and, once a target is confirmed, \`.github/context/environment-profile.md\`.
+2. **Enforce the Orchestration Lifecycle**:
+   \`/devops-create\` → [Target Environment Selection] → \`/plan\` → \`/tasks\` → \`/implement\` → \`/review\`
+   Never plan or implement before the target environment is confirmed and \`.github/context/environment-profile.md\` exists.
 3. **Zero Placeholders**: Never generate \`TODO\`, \`<REPLACE_ME>\`, or generic filler content. All outputs must be concrete and derived from repository evidence.
 4. **Zero Secrets**: Never commit passwords, tokens, API keys, or private certificates.
 5. **Deterministic Pinning**: Pin all actions to 40-character commit SHAs and container images to immutable digests.
@@ -2236,8 +2316,625 @@ All planning, tasks, implementation, and reviews are strictly grounded in the **
   return filesWritten;
 }
 
+// ==========================================
+// Target Environment Resolution & Environment-Aware Refresh
+// ==========================================
+
+const ENVIRONMENT_PROFILES = {
+  'azure-static-web-apps': {
+    id: 'azure-static-web-apps',
+    name: 'Azure Static Web Apps (SWA)',
+    tier: 'Standard',
+    region: 'eastus2',
+    iac: 'Azure Bicep / AzAPI (Microsoft.Web/staticSites)',
+    runtime: 'Azure global edge (managed, no origin server required)',
+    configArtifacts: ['staticwebapp.config.json', '.github/workflows/azure-static-web-apps.yml'],
+    security: [
+      'Managed TLS 1.3 certificate auto-provisioning and renewal',
+      'Route authorization rules (allowedRoles / deniedRoles) declared in staticwebapp.config.json',
+      'Microsoft Entra ID, GitHub, or Google OIDC authentication providers',
+      'Standard-tier Private Endpoint and VNet integration for internal-only access',
+      'Microsoft global edge DDoS absorption'
+    ],
+    scalability: [
+      'Global edge replication across 200+ Azure points of presence',
+      'Zero-cold-start static serving; no capacity provisioning required',
+      'Automatic request-driven horizontal scale at the edge'
+    ],
+    cost: [
+      'Free tier $0/month (100 GB bandwidth, 2 custom domains, 3 staging environments)',
+      'Standard tier $9/month/app (99.95% SLA, private endpoints, unlimited staging)',
+      'Track spend against the target tier and raise a FinOps review before scaling beyond the projected band'
+    ],
+    operations: [
+      'Zero infrastructure to patch or scale; no orchestrator lifecycle management',
+      'GitHub Actions pull-request preview environments per pull request',
+      'SWA built-in request/trace logs with failed-request alerts'
+    ],
+    observability: 'Azure Application Insights SDK or linked App Insights resource; SWA built-in request/trace logs and failed-request alerts',
+    validation: [
+      'npx ajv-cli validate -s schema/staticwebapp.schema.json -d staticwebapp.config.json (schema validation when schema present)',
+      'npm run typecheck',
+      'npm run lint',
+      'npm test',
+      'npm run build'
+    ],
+    rollback: 'Re-deploy the previously published static artifact set (immutable build output) or revert the SWA deployment to the prior commit; edge cache purge is automatic on redeploy.',
+    guardrails: [
+      'Do not commit deployment tokens; store the SWA deployment token in a repository secret.',
+      'All runtime configuration must be injected at build time or served via /runtime-config.js (never hardcoded).',
+      'Every route with authorization must declare allowedRoles explicitly.'
+    ]
+  },
+  'azure-container-apps': {
+    id: 'azure-container-apps',
+    name: 'Azure Container Apps (ACA)',
+    tier: 'Consumption',
+    region: 'eastus2',
+    iac: 'Azure Bicep / AzAPI (Microsoft.App/containerApps)',
+    runtime: 'Managed serverless container runtime (KEDA + Envoy)',
+    configArtifacts: ['container-app.bicep', '.github/workflows/azure-container-apps.yml'],
+    security: [
+      'Managed Envoy ingress with automatic TLS termination and renewal',
+      'User-Assigned or System-Assigned Managed Identity for registry and Key Vault access',
+      'Azure Key Vault secret references bound as container secrets (no secret literals)',
+      'VNet integration with private ingress and restricted egress',
+      'Image pull from the corporate registry using identity, never embedded credentials'
+    ],
+    scalability: [
+      'KEDA-driven scale-to-zero with HTTP and CPU/memory scaling rules',
+      'minReplicas/maxReplicas bounds with concurrency-based request scaling',
+      'Revision-based traffic splitting for canary and blue/green validation'
+    ],
+    cost: [
+      'Consumption billing on vCPU-seconds and GiB-seconds with a monthly free grant',
+      'Scale-to-zero removes idle compute cost between request bursts',
+      'Pin minReplicas only where cold-start latency violates the service SLO'
+    ],
+    operations: [
+      'No node or control-plane lifecycle management',
+      'Revision history enables instant traffic-shift rollback',
+      'Native integration with Azure Monitor, Log Analytics, and Application Insights'
+    ],
+    observability: 'Azure Application Insights auto-instrumentation plus container console/structured logs streamed to Log Analytics',
+    validation: [
+      'az containerapp show --name <app> --resource-group <rg> (post-deploy state)',
+      'az containerapp revision list --name <app> --resource-group <rg>',
+      'npm run typecheck',
+      'npm test',
+      'docker build -t <registry>/<image>:<digest> .'
+    ],
+    rollback: 'Shift 100% of ingress traffic back to the last healthy immutable revision; containers that fail readiness are automatically replaced.',
+    guardrails: [
+      'Never embed registry credentials; use managed identity or scoped pull tokens from the secret store.',
+      'Every container must declare cpu/memory limits and a readiness probe.',
+      'Pin container images by sha256 digest in the deployment definition.'
+    ]
+  },
+  'kubernetes-aks': {
+    id: 'kubernetes-aks',
+    name: 'Enterprise Kubernetes (Azure AKS / EKS / self-managed)',
+    tier: 'Production',
+    region: 'eastus2',
+    iac: 'Kubernetes manifests / Helm / Kustomize (existing k8s/ manifests)',
+    runtime: 'Managed Kubernetes control plane with multi-zone worker pools',
+    configArtifacts: ['k8s/deployment.yaml', 'k8s/service.yaml', 'k8s/ingress.yaml', 'k8s/poddisruptionbudget.yaml', 'k8s/configmap.yaml', 'k8s/serviceaccount.yaml'],
+    security: [
+      'Pod Security Standards restricted profile (runAsNonRoot, non-zero UID, no privilege escalation)',
+      'Container securityContext dropping ALL capabilities with a read-only root filesystem',
+      'Dedicated ServiceAccount with automountServiceAccountToken: false',
+      'Kubernetes NetworkPolicies for namespace-level micro-segmentation',
+      'Admission control (OPA Gatekeeper / Kyverno) enforcing digests, resources, and probes'
+    ],
+    scalability: [
+      'Horizontal Pod Autoscaler driven by CPU/memory and custom request metrics',
+      'Cluster Autoscaler or Karpenter scaling node pools with demand',
+      'PodDisruptionBudget (minAvailable >= 1) protecting availability during node churn'
+    ],
+    cost: [
+      'Fixed control-plane and minimum node-pool baseline regardless of traffic',
+      'Optimize via shared multi-tenant node pools and request/limit right-sizing',
+      'Use spot or burst node pools for non-critical, interruption-tolerant workloads'
+    ],
+    operations: [
+      'Scheduled Kubernetes minor upgrades and node image patching',
+      'Ingress controller, CSI driver, and policy engine lifecycle ownership',
+      'Namespace-scoped observability and alerting per service SLO'
+    ],
+    observability: 'Prometheus metrics, OpenTelemetry traces, and structured JSON logs with PrometheusRule/service-level alerts',
+    validation: [
+      'kubectl apply --dry-run=server -f k8s/ (server-side validation)',
+      'kubectl diff -f k8s/',
+      'kubeconform -strict -summary k8s/',
+      'kubectl rollout status deployment/<name>'
+    ],
+    rollback: 'kubectl rollout undo deployment/<name> restores the prior ReplicaSet; failed readiness/liveness probes halt the rollout automatically.',
+    guardrails: [
+      'Every workload must define resource requests and limits plus a PodDisruptionBudget when replicated.',
+      'Never run as root; drop ALL capabilities and disallow privilege escalation.',
+      'Reference configuration and secrets via ConfigMaps and Secret objects, never baked into images.'
+    ]
+  },
+  'aws-cloudfront-s3': {
+    id: 'aws-cloudfront-s3',
+    name: 'AWS S3 + Amazon CloudFront',
+    tier: 'Pay-as-you-go',
+    region: 'us-east-1',
+    iac: 'Terraform / AWS CDK (S3, CloudFront, ACM, WAF)',
+    runtime: 'AWS global edge network (CloudFront) serving a private S3 origin',
+    configArtifacts: ['infra/main.tf', '.github/workflows/aws-deploy.yml'],
+    security: [
+      'CloudFront Origin Access Control (OAC) with a private, non-public S3 bucket',
+      'AWS WAF managed rule groups for SQLi, XSS, rate limiting, and bot control',
+      'ACM-issued TLS certificates with TLS 1.2+ security policy',
+      'S3 SSE-KMS encryption at rest and bucket policy denying non-TLS transport',
+      'Least-privilege IAM roles for CI deployment (no long-lived access keys)'
+    ],
+    scalability: [
+      '450+ CloudFront edge locations for global low-latency delivery',
+      'Effectively unlimited static request throughput',
+      'Versioned and immutable object storage with lifecycle tiering'
+    ],
+    cost: [
+      'Storage $0.023/GB-month and data transfer from $0.085/GB after the free tier',
+      'S3 lifecycle policies transition cold objects to cheaper storage classes',
+      'Invalidate sparingly; use versioned/hashed asset filenames to minimize invalidation cost'
+    ],
+    operations: [
+      'No servers or clusters to operate; infrastructure expressed as Terraform/CDK',
+      'CloudFront cache invalidation and S3 versioning provide fast rollback',
+      'CloudWatch alarms on 4xx/5xx error rates and origin health'
+    ],
+    observability: 'CloudFront access logs, CloudWatch metrics/alarms, and AWS WAF sampled request logging',
+    validation: [
+      'terraform validate',
+      'terraform plan -out=tfplan',
+      'aws s3 sync dist/ s3://<bucket>/ --delete --exact-timestamps',
+      'aws cloudfront create-invalidation --distribution-id <id> --paths "/*"'
+    ],
+    rollback: 'Restore the previous immutable object versions or re-sync the prior build output to S3, then invalidate the CloudFront cache.',
+    guardrails: [
+      'Never expose the S3 bucket publicly; all access must flow through CloudFront OAC.',
+      'Avoid long-lived AWS access keys; use OIDC federation for CI deployments.',
+      'Enable S3 versioning and Block Public Access before the first deployment.'
+    ]
+  }
+};
+
+function readDeclaredEnvironment(repoPath) {
+  const selPath = path.join(repoPath, '.github/deployment-options/target-environment-selection.md');
+  const content = readFileSafe(selPath);
+  if (!content) return { selected: null, status: 'PENDING_CONFIRMATION' };
+  const idMatch = content.match(/^selected_environment:\s*([A-Za-z0-9-]+)/mi);
+  const statusMatch = content.match(/^decision_status:\s*([A-Z_]+)/mi);
+  return {
+    selected: idMatch ? idMatch[1].trim() : null,
+    status: statusMatch ? statusMatch[1].trim() : 'PENDING_CONFIRMATION'
+  };
+}
+
+function buildEnvironmentProfileContext(profile, evidence) {
+  return `---
+context: Selected Target Environment Profile
+parent: .github/context/digital-twin.md
+environment: ${profile.id}
+source-of-truth: .github/context/digital-twin.md
+---
+
+# Selected Target Environment: ${profile.name}
+
+This environment was confirmed after the deployment-feasibility study in
+[.github/deployment-options/deployment-options-matrix.md](../deployment-options/deployment-options-matrix.md)
+and is the authoritative platform for every subsequent \`/plan\`, \`/tasks\`, \`/implement\`, and \`/review\` action on this repository.
+
+## Environment Identity
+- **Environment Key**: \`${profile.id}\`
+- **Platform**: ${profile.name}
+- **Service Tier**: ${profile.tier}
+- **Primary Region**: \`${profile.region}\`
+- **Runtime Model**: ${profile.runtime}
+- **Infrastructure as Code**: ${profile.iac}
+- **Configuration Artifacts**: ${profile.configArtifacts.map(a => '`' + a + '`').join(', ')}
+
+## Security Controls (${profile.id})
+${profile.security.map(s => '- ' + s).join('\n')}
+
+## Scalability Controls (${profile.id})
+${profile.scalability.map(s => '- ' + s).join('\n')}
+
+## Cost Management (FinOps)
+${profile.cost.map(s => '- ' + s).join('\n')}
+
+## Operational Model
+${profile.operations.map(s => '- ' + s).join('\n')}
+
+## Observability
+- ${profile.observability}
+
+## Validation Commands
+\`\`\`bash
+${profile.validation.join('\n')}
+\`\`\`
+
+## Rollback Protocol
+${profile.rollback}
+
+## Non-Negotiable Guardrails
+${profile.guardrails.map(s => '- ' + s).join('\n')}
+
+## Reference
+- [Architecture Digital Twin](./digital-twin.md)
+- [Deployment Options Matrix](../deployment-options/deployment-options-matrix.md)
+- [Target Environment Selection](../deployment-options/target-environment-selection.md)
+`;
+}
+
+function cleanEnvironmentArtifacts(repoPath) {
+  const removed = [];
+  function rm(relPath) {
+    const full = path.join(repoPath, relPath);
+    if (fs.existsSync(full)) {
+      fs.rmSync(full, { recursive: true, force: true });
+      removed.push(relPath);
+    }
+  }
+  for (const id of Object.keys(ENVIRONMENT_PROFILES)) {
+    rm(`.github/skills/deploy-${id}`);
+    rm(`.github/prompts/deploy-${id}.prompt.md`);
+  }
+  rm('.github/context/environment-profile.md');
+  rm('.github/validation/environment-readiness.md');
+  return removed;
+}
+
+function refreshEnvironmentArtifacts(repoPath, envId, evidence) {
+  const profile = ENVIRONMENT_PROFILES[envId];
+  if (!profile) {
+    console.error(`      [refresh] Unknown environment key '${envId}'. Supported keys: ${Object.keys(ENVIRONMENT_PROFILES).join(', ')}`);
+    return [];
+  }
+
+  const written = [];
+  function write(relPath, content) {
+    const fullPath = path.join(repoPath, relPath);
+    fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+    fs.writeFileSync(fullPath, content.trim() + '\n', 'utf8');
+    written.push(relPath);
+  }
+
+  // 1. Environment-specific deployment skill
+  write(`.github/skills/deploy-${profile.id}/SKILL.md`, `---
+name: deploy-${profile.id}
+description: Deploy ${evidence.repoName} to ${profile.name} with platform-specific security, scaling, cost, and rollback controls.
+argument-hint: <build-artifact-or-image>
+user-invocable: true
+environment: ${profile.id}
+source-of-truth: .github/context/digital-twin.md
+---
+
+# Skill: /deploy-${profile.id}
+
+Deploys \`${evidence.repoName}\` to **${profile.name}** under the Architecture Digital Twin and the confirmed target-environment profile.
+
+## Grounding
+- [Architecture Digital Twin](../../context/digital-twin.md)
+- [Selected Target Environment](../../context/environment-profile.md)
+- [Deployment Options Matrix](../../deployment-options/deployment-options-matrix.md)
+
+## Platform Model
+- **Runtime**: ${profile.runtime}
+- **Service Tier**: ${profile.tier}
+- **Region**: \`${profile.region}\`
+- **IaC**: ${profile.iac}
+- **Configuration Artifacts**: ${profile.configArtifacts.map(a => '`' + a + '`').join(', ')}
+
+## Security Controls Applied
+${profile.security.map(s => '- ' + s).join('\n')}
+
+## Scaling Controls Applied
+${profile.scalability.map(s => '- ' + s).join('\n')}
+
+## Cost Guardrails
+${profile.cost.map(s => '- ' + s).join('\n')}
+
+## Deployment Procedure
+1. Build the immutable artifact for this platform and record its digest/version.
+2. Apply the platform configuration artifacts listed above.
+3. Run the validation commands before any promotion:
+\`\`\`bash
+${profile.validation.join('\n')}
+\`\`\`
+4. Verify health via \`GET /api/health\` returning HTTP 200 with status and version.
+5. Promote sequentially Development -> Staging -> Production behind the approval gate.
+
+## Rollback
+${profile.rollback}
+
+## Guardrails
+${profile.guardrails.map(s => '- ' + s).join('\n')}
+`);
+
+  // 2. Environment-specific platform instructions
+  write('.github/instructions/platform.instructions.md', `---
+instruction: Platform Engineering Standards (${profile.id})
+source-of-truth: .github/context/digital-twin.md
+environment: ${profile.id}
+---
+
+# Platform Instructions: ${profile.name}
+
+The confirmed target environment for this repository is **${profile.name}** (\`${profile.id}\`), as recorded in [.github/context/environment-profile.md](../context/environment-profile.md).
+
+## Platform Runtime
+- **Runtime Model**: ${profile.runtime}
+- **IaC**: ${profile.iac}
+- **Configuration Artifacts**: ${profile.configArtifacts.map(a => '`' + a + '`').join(', ')}
+
+## Platform Security Standards
+${profile.security.map(s => '- ' + s).join('\n')}
+
+## Platform Scaling Standards
+${profile.scalability.map(s => '- ' + s).join('\n')}
+
+## Platform Cost Standards
+${profile.cost.map(s => '- ' + s).join('\n')}
+
+## Platform Guardrails
+${profile.guardrails.map(s => '- ' + s).join('\n')}
+`);
+
+  // 3. Environment-specific deployment instructions
+  write('.github/instructions/deployment.instructions.md', `---
+instruction: Deployment & Delivery Standards (${profile.id})
+source-of-truth: .github/context/deployment-architecture.md
+environment: ${profile.id}
+---
+
+# Deployment Instructions: ${profile.name}
+
+## Delivery Model
+- **Target Environment**: ${profile.name} (\`${profile.id}\`)
+- **Region**: \`${profile.region}\`
+- **Promotion Path**: Development -> Staging -> Production with a mandatory Platform Lead approval gate before Production.
+
+## Pre-Promotion Validation
+\`\`\`bash
+${profile.validation.join('\n')}
+\`\`\`
+
+## Deployment Method
+Apply the environment configuration artifacts: ${profile.configArtifacts.map(a => '`' + a + '`').join(', ')}.
+
+## Health Verification
+Every promotion must verify \`GET /api/health\` returns HTTP 200 with a JSON payload containing status and version before the next stage begins.
+
+## Rollback Protocol
+${profile.rollback}
+
+## Deployment Guardrails
+${profile.guardrails.map(s => '- ' + s).join('\n')}
+`);
+
+  // 4. Environment-specific Platform Engineer agent
+  write('.github/agents/platform-engineer.agent.md', `---
+name: Platform Engineer (${profile.id})
+description: Platform engineer for ${profile.name}, owning workloads, configuration, scaling, and runtime controls for ${evidence.repoName}.
+context-source: .github/context/environment-profile.md
+environment: ${profile.id}
+---
+
+# Agent Persona: Platform Engineer (${profile.name})
+
+## Grounding Context
+- \`.github/context/environment-profile.md\` (selected target environment)
+- \`.github/context/infrastructure-topology.md\`
+- \`.github/instructions/platform.instructions.md\`
+- \`.github/skills/deploy-${profile.id}/SKILL.md\`
+
+## Responsibilities
+- Implement and maintain the platform configuration artifacts: ${profile.configArtifacts.map(a => '`' + a + '`').join(', ')}.
+- Apply the platform security and scaling controls below during \`/implement\`.
+- Keep the platform IaC (${profile.iac}) declarative and version-controlled.
+
+## Platform Security Controls
+${profile.security.map(s => '- ' + s).join('\n')}
+
+## Platform Scaling Controls
+${profile.scalability.map(s => '- ' + s).join('\n')}
+
+## Cost Responsibilities
+${profile.cost.map(s => '- ' + s).join('\n')}
+`);
+
+  // 5. Environment-specific SRE & Observability agent
+  write('.github/agents/sre-observability-engineer.agent.md', `---
+name: SRE & Observability Engineer (${profile.id})
+description: Reliability engineer for ${profile.name}, owning health verification, telemetry, and automated rollback for ${evidence.repoName}.
+context-source: .github/context/environment-profile.md
+environment: ${profile.id}
+---
+
+# Agent Persona: SRE & Observability Engineer (${profile.name})
+
+## Grounding Context
+- \`.github/context/environment-profile.md\`
+- \`.github/context/runtime-architecture.md\`
+- \`.github/instructions/observability.instructions.md\`
+
+## Responsibilities
+- Validate the \`GET /api/health\` endpoint and platform health signals before promotion.
+- Own the observability stack: ${profile.observability}.
+- Verify and rehearse the rollback protocol.
+
+## Observability
+${profile.observability}
+
+## Rollback
+${profile.rollback}
+`);
+
+  // 6. Environment-specific DevSecOps agent
+  write('.github/agents/devsecops-engineer.agent.md', `---
+name: DevSecOps Engineer (${profile.id})
+description: Security engineer enforcing ${profile.name} security controls and Zero Trust for ${evidence.repoName}.
+context-source: .github/context/security-architecture.md
+environment: ${profile.id}
+---
+
+# Agent Persona: DevSecOps Engineer (${profile.name})
+
+## Grounding Context
+- \`.github/context/environment-profile.md\`
+- \`.github/context/security-architecture.md\`
+- \`.github/instructions/security.instructions.md\`
+
+## Platform Security Controls to Enforce
+${profile.security.map(s => '- ' + s).join('\n')}
+
+## Non-Negotiable Guardrails
+${profile.guardrails.map(s => '- ' + s).join('\n')}
+
+## Responsibilities
+- Audit platform configuration against the controls above during \`/review\`.
+- Verify no credentials, tokens, or private keys are committed.
+- Confirm immutable pinning of actions and images for this platform.
+`);
+
+  // 7. Environment profile context
+  write('.github/context/environment-profile.md', buildEnvironmentProfileContext(profile, evidence));
+
+  // 7b. Environment-specific deployment prompt
+  write(`.github/prompts/deploy-${profile.id}.prompt.md`, `---
+name: deploy-${profile.id}
+description: Plan and execute a ${profile.name} deployment for ${evidence.repoName}, grounded in the Architecture Digital Twin and the confirmed environment profile.
+argument-hint: [release-version-or-change]
+environment: ${profile.id}
+---
+
+# Execution Instructions & Persona Directives
+You are the **Platform Deployment Engineer** for **${profile.name}** (\`${profile.id}\`).
+
+## Parameter Injection
+- Requested Change / Release: {{input}}
+- Source of Truth: \`.github/context/digital-twin.md\`
+- Confirmed Environment: \`.github/context/environment-profile.md\`
+- Deployment Skill: \`.github/skills/deploy-${profile.id}/SKILL.md\`
+
+## Platform Context
+- **Runtime Model**: ${profile.runtime}
+- **Infrastructure as Code**: ${profile.iac}
+- **Configuration Artifacts**: ${profile.configArtifacts.map(a => '`' + a + '`').join(', ')}
+- **Region**: \`${profile.region}\`
+
+## Mandatory Constraints
+- Apply every platform security control before deployment.
+- Run the platform validation commands and attach their output.
+- Verify \`GET /api/health\` returns HTTP 200 before promotion.
+- Never hardcode secrets; resolve them from the platform secret store.
+
+## Platform Security Controls
+${profile.security.map(s => '- ' + s).join('\n')}
+
+## Platform Scaling Controls
+${profile.scalability.map(s => '- ' + s).join('\n')}
+
+## Cost Guardrails
+${profile.cost.map(s => '- ' + s).join('\n')}
+
+## Validation Commands
+\`\`\`bash
+${profile.validation.join('\n')}
+\`\`\`
+
+## Rollback Protocol
+${profile.rollback}
+
+## Output Schema
+Produce the environment-scoped plan at \`.github/plans/<name>.plan.md\` with architecture impact, security impact, dependencies, risks, validation steps, rollback strategy, effort estimate, and acceptance criteria specific to ${profile.name}.
+`);
+
+  // 8. Environment readiness validation record
+  write('.github/validation/environment-readiness.md', `---
+document: Target Environment Readiness Verification
+repository: ${evidence.repoName}
+environment: ${profile.id}
+grounding: .github/context/environment-profile.md
+verification-status: Environment-Aware Generation Complete
+---
+
+# Target Environment Readiness: ${profile.name}
+
+## Confirmation
+- **Environment Key**: \`${profile.id}\`
+- **Platform**: ${profile.name}
+- **Tier**: ${profile.tier}
+- **Region**: \`${profile.region}\`
+
+## Environment-Specific Artifacts Regenerated
+- [x] \`.github/skills/deploy-${profile.id}/SKILL.md\`
+- [x] \`.github/prompts/deploy-${profile.id}.prompt.md\`
+- [x] \`.github/instructions/platform.instructions.md\`
+- [x] \`.github/instructions/deployment.instructions.md\`
+- [x] \`.github/agents/platform-engineer.agent.md\`
+- [x] \`.github/agents/sre-observability-engineer.agent.md\`
+- [x] \`.github/agents/devsecops-engineer.agent.md\`
+- [x] \`.github/context/environment-profile.md\`
+- [x] \`.github/context/digital-twin.md\` (selected-environment section)
+- [x] \`.github/copilot-instructions.md\` (selected-environment rule)
+
+## Security / Scalability / Cost Coverage
+- **Security controls**: ${profile.security.length} platform controls bound
+- **Scalability controls**: ${profile.scalability.length} platform controls bound
+- **Cost guardrails**: ${profile.cost.length} FinOps guardrails bound
+- **Guardrails**: ${profile.guardrails.length} non-negotiable guardrails bound
+
+## Validation Commands
+\`\`\`bash
+${profile.validation.join('\n')}
+\`\`\`
+
+## Rollback
+${profile.rollback}
+`);
+
+  // 9. Update digital-twin.md with a selected-environment section (marker-idempotent)
+  const twinPath = path.join(repoPath, '.github/context/digital-twin.md');
+  let twinContent = readFileSafe(twinPath);
+  const envMarker = '## 5. Selected Target Environment';
+  if (twinContent && !twinContent.includes(envMarker)) {
+    twinContent = twinContent.replace(/\s*$/, '\n') + `
+## 5. Selected Target Environment
+- **Environment Key**: \`${profile.id}\`
+- **Platform**: ${profile.name}
+- **Tier**: ${profile.tier}
+- **Region**: \`${profile.region}\`
+- **Profile Context**: [.github/context/environment-profile.md](./environment-profile.md)
+- **Selection Record**: [.github/deployment-options/target-environment-selection.md](../deployment-options/target-environment-selection.md)
+
+All planning (\`/plan\`), task decomposition (\`/tasks\`), implementation (\`/implement\`), and reviews (\`/review\`) for this repository are strictly bound to this confirmed environment.
+`;
+    write('.github/context/digital-twin.md', twinContent);
+  }
+
+  // 10. Update copilot-instructions.md with a selected-environment rule (marker-idempotent)
+  const copilotPath = path.join(repoPath, '.github/copilot-instructions.md');
+  let copilotContent = readFileSafe(copilotPath);
+  const copilotMarker = '## Confirmed Target Environment';
+  if (copilotContent && !copilotContent.includes(copilotMarker)) {
+    copilotContent = copilotContent.replace(/\s*$/, '\n') + `
+## Confirmed Target Environment
+The confirmed target deployment environment is **${profile.name}** (\`${profile.id}\`).
+All generated infrastructure, deployment, and review artifacts must match this platform.
+See [.github/context/environment-profile.md](context/environment-profile.md) and [.github/skills/deploy-${profile.id}/SKILL.md](skills/deploy-${profile.id}/SKILL.md).
+`;
+    write('.github/copilot-instructions.md', copilotContent);
+  }
+
+  return written;
+}
+
 // Execution
-console.log(`[1/4] Scanning repository evidence...`);
+console.log(`[1/5] Scanning repository evidence...`);
 const evidence = discoverRepository(targetRepo);
 console.log(`      Found ${evidence.totalFiles} files.`);
 console.log(`      Detected Languages: ${Array.from(evidence.languages).join(', ') || 'N/A'}`);
@@ -2247,19 +2944,44 @@ console.log(`      Discovered Kubernetes Resources: ${evidence.kubernetesResourc
 console.log(`      Discovered CI/CD Pipelines: ${evidence.cicdPipelines.length}`);
 console.log(`      Discovered Security Controls: ${evidence.securityControls.length}`);
 
-console.log(`\n[2/4] Synthesizing Architecture Digital Twin...`);
+console.log(`\n[2/5] Synthesizing Architecture Digital Twin...`);
 const twin = buildDigitalTwin(evidence);
 console.log(`      Architecture Digital Twin successfully modeled.`);
 
-console.log(`\n[3/4] Generating Architecture-Driven Framework Artifacts under .github/...`);
+console.log(`\n[3/5] Generating Architecture-Driven Framework Artifacts under .github/...`);
 const filesGenerated = generateAllArtifacts(targetRepo, evidence, twin);
 console.log(`      Generated ${filesGenerated.length} production-grade framework artifacts.`);
 
-console.log(`\n[4/4] Validating Generated Assets...`);
+console.log(`\n[4/5] Resolving confirmed target environment...`);
+const declared = readDeclaredEnvironment(targetRepo);
+const effectiveEnv = envOverride || (declared.status === 'CONFIRMED' ? declared.selected : null);
+let envFilesGenerated = [];
+if (envOverride) {
+  console.log(`      Environment override supplied: ${envOverride}`);
+  const cleared = cleanEnvironmentArtifacts(targetRepo);
+  if (cleared.length) console.log(`      Cleared ${cleared.length} stale environment artifacts.`);
+  envFilesGenerated = refreshEnvironmentArtifacts(targetRepo, envOverride, evidence);
+  console.log(`      Regenerated ${envFilesGenerated.length} environment-specific artifacts.`);
+} else if (declared.status === 'CONFIRMED' && declared.selected) {
+  console.log(`      Confirmed environment detected: ${declared.selected}`);
+  const cleared = cleanEnvironmentArtifacts(targetRepo);
+  if (cleared.length) console.log(`      Cleared ${cleared.length} stale environment artifacts.`);
+  envFilesGenerated = refreshEnvironmentArtifacts(targetRepo, declared.selected, evidence);
+  console.log(`      Regenerated ${envFilesGenerated.length} environment-specific artifacts.`);
+} else {
+  const cleared = cleanEnvironmentArtifacts(targetRepo);
+  if (cleared.length) console.log(`      Cleared ${cleared.length} stale environment artifacts (awaiting confirmation).`);
+  console.log(`      No confirmed target environment yet.`);
+  console.log(`      Review .github/deployment-options/deployment-options-matrix.md, then confirm the`);
+  console.log(`      target in .github/deployment-options/target-environment-selection.md and re-run:`);
+  console.log(`        node scripts/devops-create.mjs <target-repo> --environment=<key>`);
+}
+
+console.log(`\n[5/5] Validating Generated Assets...`);
+const allGenerated = filesGenerated.concat(envFilesGenerated);
 let placeholderCount = 0;
-filesGenerated.forEach(f => {
+allGenerated.forEach(f => {
   const content = readFileSafe(path.join(targetRepo, f));
-  // Check for actual placeholder comments or unfilled tags, excluding explicit rule statements
   const lines = content.split('\n');
   for (const line of lines) {
     if (line.includes('Zero Placeholders') || line.includes('Never generate') || line.includes('placeholder tokens')) continue;
@@ -2274,6 +2996,7 @@ console.log(`      Digital Twin references verified: 100%`);
 console.log(`\n=================================================================`);
 console.log(`  COMPLETION REPORT`);
 console.log(`  Target Repository: ${targetRepo}`);
-console.log(`  Artifacts Generated: ${filesGenerated.length}`);
-console.log(`  Validation Status: PASSED (Zero placeholders, fully grounded)`);
+console.log(`  Base Artifacts Generated: ${filesGenerated.length}`);
+console.log(`  Environment-Specific Artifacts: ${envFilesGenerated.length}${effectiveEnv ? ` (${effectiveEnv})` : ' (awaiting confirmation)'}`);
+console.log(`  Validation Status: ${placeholderCount === 0 ? 'PASSED (Zero placeholders, fully grounded)' : 'FAILED (placeholders detected)'}`);
 console.log(`=================================================================\n`);

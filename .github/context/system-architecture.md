@@ -10,7 +10,7 @@ The system is structured as an enterprise-grade service engineered for high reli
 
 ## Core Architecture Components
 ### 1.1 Core Application Service
-- **Functional Scope**: Primary application service (YAML, JavaScript, Python; Enterprise Platform)
+- **Functional Scope**: Primary application service (YAML, JavaScript; Enterprise Platform)
 - **Mapped Source Evidence**:
   - `framework-core`
   - `scripts/devops-create.mjs`
@@ -29,6 +29,7 @@ The system is structured as an enterprise-grade service engineered for high reli
 - **Functional Scope**: Harness NextGen and GitHub Actions pipelines enforcing automated testing, security scanning, and staged promotion
 - **Mapped Source Evidence**:
   - `.github/workflows/architecture-validation.yaml`
+  - `.github/workflows/deploy-azure-swa.yaml`
   - `.github/workflows/devops-orchestration.yaml`
 
 ### 1.5 AI Engineering & Governance Orchestrator

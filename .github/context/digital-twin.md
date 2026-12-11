@@ -13,7 +13,7 @@ This Architecture Digital Twin is the definitive, immutable source of truth for 
 - **Repository Name**: `devops-template`
 - **Application Core**: `architecture-driven-devops-template` (Version 1.0.0)
 - **System Classification**: Architecture-Driven Enterprise DevOps System
-- **Primary Runtime**: YAML, JavaScript, Python
+- **Primary Runtime**: YAML, JavaScript
 - **Frameworks**: Platform Framework
 
 ## 2. Architecture Context Matrix
@@ -32,7 +32,7 @@ This Architecture Digital Twin is the definitive, immutable source of truth for 
 
 ## 3. Discovered Component Inventory
 ### Core Application Service
-- **Description**: Primary application service (YAML, JavaScript, Python; Enterprise Platform)
+- **Description**: Primary application service (YAML, JavaScript; Enterprise Platform)
 - **Artifacts**:
   - `framework-core`
   - `scripts/devops-create.mjs`
@@ -51,6 +51,7 @@ This Architecture Digital Twin is the definitive, immutable source of truth for 
 - **Description**: Harness NextGen and GitHub Actions pipelines enforcing automated testing, security scanning, and staged promotion
 - **Artifacts**:
   - `.github/workflows/architecture-validation.yaml`
+  - `.github/workflows/deploy-azure-swa.yaml`
   - `.github/workflows/devops-orchestration.yaml`
 
 ### AI Engineering & Governance Orchestrator

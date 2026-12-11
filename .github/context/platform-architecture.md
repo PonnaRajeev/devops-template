@@ -7,7 +7,7 @@ parent: .github/context/digital-twin.md
 
 ## Platform Framework Overview
 - **Orchestrator**: Kubernetes v1.28+ / Enterprise Cloud Platform
-- **Delivery Engine**: GitHub Actions & GitHub Actions
+- **Delivery Engine**: GitHub Actions & GitHub Actions & GitHub Actions
 - **IaC & Manifests**: Declarative Kubernetes Manifests & GitOps
 - **Governance**: Architecture-Driven DevOps Engineering Framework with Copilot AI Orchestration
 

@@ -1,8 +1,13 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+const targetArg = process.argv[2];
+const root = targetArg ? path.resolve(targetArg) : process.cwd();
+process.chdir(root);
+
 console.log('=================================================================');
 console.log('  FRAMEWORK INTEGRITY & COVERAGE VALIDATION');
+console.log(`  Root: ${root}`);
 console.log('=================================================================');
 
 let errors = 0;
